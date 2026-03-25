@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>轟隆隆外燃機 - 互動教學簡報</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body { width: 100%; height: 100%; font-family: 'Arial', 'Microsoft YaHei', sans-serif; background: #0a0a2e; color: #fff; overflow: hidden; user-select: none; }
+        body { position: relative; }
+        #particleCanvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 50; }
+        #starfieldCanvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+        #slideContainer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+        .slide { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; opacity: 0; transform: translateX(100%); transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55); z-index: 1; background: transparent; }
+        .slide.active { opacity: 1; transform: translateX(0); z-index: 10; }
+        .slide-content { width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; position: relative; z-index: 2; padding: 40px; padding-bottom: 70px; overflow-y: auto; }
+        .slide-title { font-size: 64px; font-weight: bold; margin-bottom: 30px; text-align: center; color: #FFD700; text-shadow: 0 0 20px rgba(255, 215, 0, 0.5); letter-spacing: 4px; animation: titleGlow 2s ease-in-out infinite; }
+        @keyframes titleGlow { 0%, 100% { text-shadow: 0 0 20px rgba(255, 215, 0, 0.5); } 50% { text-shadow: 0 0 40px rgba(255, 215, 0, 0.8); } }
+        .btn { padding: 15px 40px; font-size: 24px; background: #e74c3c; color: white; border: none; border-radius: 50px; cursor: pointer; margin: 10px; font-weight: bold; box-shadow: 0 4px 15px rgba(231, 76, 60, 0.4); transition: all 0.3s ease; }
+        .btn:hover { transform: scale(1.1); box-shadow: 0 6px 20px rgba(231, 76, 60, 0.6); }
+        .btn:active { transform: scale(0.95); }
+        #starCounter { position: fixed; top: 20px; right: 20px; font-size: 28px; background: rgba(255, 215, 0, 0.1); padding: 10px 20px; border-radius: 20px; border: 2px solid #FFD700; z-index: 100; display: flex; align-items: center; gap: 10px; }
+        .star-count { font-weight: bold; color: #FFD700; }
+        .quiz-container { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; width: 100%; max-width: 900px; padding: 20px; }
+        .quiz-card { background: linear-gradient(135deg, rgba(231, 76, 60, 0.2), rgba(255, 215, 0, 0.2)); border: 3px solid #e74c3c; border-radius: 20px; padding: 25px; text-align: center; cursor: pointer; transition: all 0.3s ease; font-size: 28px; font-weight: bold; min-height: 130px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 10px; }
+        .quiz-card:hover { transform: scale(1.05); box-shadow: 0 0 20px rgba(231, 76, 60, 0.8); border-color: #FFD700; }
+        .quiz-card.disabled { opacity: 0.5; pointer-events: none; }
+        .quiz-emoji { font-size: 50px; }
+        .badge { width: 80px; height: 80px; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 40px; background: rgba(255, 215, 0, 0.1); border: 3px solid rgba(255, 215, 0, 0.3); margin: 10px; cursor: pointer; transition: all 0.3s ease; }
+        .badge.locked { opacity: 0.4; filter: grayscale(1); }
+        .badge.unlocked { background: rgba(255, 215, 0, 0.3); border-color: #FFD700; box-shadow: 0 0 20px rgba(255, 215, 0, 0.5); animation: badgePulse 1s ease-in-out infinite; }
+        @keyframes badgePulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+        @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-20px); } }
+        input[type="range"] { width: 100%; height: 10px; border-radius: 5px; background: linear-gradient(to right, #e74c3c, #FFD700); outline: none; -webkit-appearance: none; appearance: none; cursor: pointer; max-width: 400px; }
+        input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 30px; height: 30px; border-radius: 50%; background: #FFD700; cursor: pointer; box-shadow: 0 0 10px rgba(255, 215, 0, 0.8); }
+        .scene-canvas { background: transparent; border: none; max-width: 100%; }
+        .info-card { background: rgba(231,76,60,0.15); border: 2px solid rgba(255,215,0,0.3); border-radius: 20px; padding: 25px; text-align: center; transition: all 0.3s ease; cursor: pointer; }
+        .info-card:hover { transform: scale(1.05); border-color: #FFD700; box-shadow: 0 0 15px rgba(255,215,0,0.3); }
+        #navBar { position: fixed; bottom: 0; left: 0; right: 0; height: 50px; background: rgba(0, 0, 0, 0.7); display: flex; align-items: center; justify-content: space-between; padding: 0 20px; z-index: 200; border-top: 1px solid rgba(255, 215, 0, 0.2); }
+        @media (max-width: 768px) { .slide-title { font-size: 42px; } .btn { padding: 12px 30px; font-size: 18px; } .quiz-container { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+    <canvas id="starfieldCanvas"></canvas>
+    <canvas id="particleCanvas"></canvas>
+    <div id="slideContainer"></div>
+    <div id="starCounter"><span>⭐</span><span class="star-count">0</span></div>
+    <div id="navBar">
+        <div style="display:flex;align-items:center;gap:15px;">
+            <button onclick="prevSlide()" style="background:none;border:1px solid rgba(255,215,0,0.4);color:#FFD700;padding:5px 15px;border-radius:8px;cursor:pointer;">← 上一頁</button>
+            <span id="pageIndicator" style="color:#FFD700;font-size:16px;min-width:80px;text-align:center;">1 / 37</span>
+            <button onclick="nextSlide()" style="background:none;border:1px solid rgba(255,215,0,0.4);color:#FFD700;padding:5px 15px;border-radius:8px;cursor:pointer;">下一頁 →</button>
+        </div>
+        <div style="font-size:13px;color:rgba(255,255,255,0.5);">超能實驗室</div>
+    </div>
+
+<div id="slideTemplates" style="display:none;">
+
+<div class="slide-tpl" data-slide="1">
+<div class="slide-content">
+    <div style="font-size:150px;animation:bounce 1s infinite;margin-bottom:30px;">🔥</div>
+    <div class="slide-title">轟隆隆外燃機</div>
+    <div style="font-size:22px;color:rgba(255,255,255,0.6);margin-bottom:30px;">超能實驗室 ─ 第十四課</div>
+    <button class="btn" onclick="nextSlide()">開始任務 ▶</button>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="2">
+<div class="slide-content">
+    <div class="slide-title">今日課程</div>
+    <div style="font-size:24px;text-align:center;max-width:700px;margin:30px;line-height:1.8;">
+        ✓ 了解外燃機的奧秘<br>✓ 觀看史特林引擎運轉<br>✓ 成為蒸汽龐克發明家<br>⚠️ 安全第一
+    </div>
+    <div style="display:flex;gap:20px;justify-content:center;">
+        <div class="badge locked">🔥</div>
+        <div class="badge locked">💨</div>
+        <div class="badge locked">⚙️</div>
+        <div class="badge locked">🏆</div>
+        <div class="badge locked">⭐</div>
+    </div>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="3">
+<div class="slide-content">
+    <div class="slide-title">蒸汽時代的冒險</div>
+    <div style="font-size:26px;text-align:center;margin:30px;line-height:2;">• 最早的汽車用蒸汽機<br>• 200年前沒有汽油<br>• 蒸汽火車改變世界<br>• 蒸汽龐克由此而來</div>
+    <canvas id="c3" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="4">
+<div class="slide-content">
+    <div class="slide-title">什麼是引擎？</div>
+    <div style="font-size:24px;text-align:center;margin:30px;line-height:1.8;">引擎 = 能量轉化為機械能<br><br>• 內燃機：化學能→機械能<br>• 電動機：電能→機械能<br>• 史特林引擎：熱能→機械能</div>
+    <canvas id="c4" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="5">
+<div class="slide-content">
+    <div class="slide-title">外燃機的基本原理</div>
+    <div style="font-size:22px;text-align:center;margin:30px;line-height:2;">[外部火焰] → [加熱液體] → [產生蒸汽] → [膨脹推動活塞] → [輪子轉動]</div>
+    <canvas id="c5" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="6">
+<div class="slide-content">
+    <div class="slide-title">內燃機 vs 外燃機</div>
+    <div class="quiz-container">
+        <div class="info-card"><div style="font-size:32px;margin-bottom:10px;">🔥</div><strong>內燃機</strong><br>燃燒在內部<br>效率高，速度快</div>
+        <div class="info-card"><div style="font-size:32px;margin-bottom:10px;">💨</div><strong>外燃機</strong><br>燃燒在外部<br>安全，燃料多樣</div>
+    </div>
+    <canvas id="c6" class="scene-canvas" width="600" height="100"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="7">
+<div class="slide-content">
+    <div class="slide-title">史特林引擎的天才設計</div>
+    <div style="font-size:22px;text-align:center;margin:30px;line-height:2;">史特林引擎（1816年）：<br><br>✓ 利用冷熱循環<br>✓ 任何熱源都可用<br>✓ 運轉平穩安全<br>✓ 可用於太陽能</div>
+    <canvas id="c7" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="8">
+<div class="slide-content">
+    <div class="slide-title">工作循環</div>
+    <div style="font-size:20px;text-align:center;margin:30px;line-height:2.2;">1️⃣ 加熱：熱部分氣體膨脹<br>2️⃣ 轉移：膨脹的氣體推動活塞<br>3️⃣ 冷卻：冷部分氣體收縮<br>4️⃣ 吸收：收縮的氣體被重新加熱<br><br>↻ 轉速取決於溫度差</div>
+    <canvas id="c8" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="9">
+<div class="slide-content">
+    <div class="slide-title">今天的演示計畫</div>
+    <div style="font-size:24px;text-align:center;margin:30px;line-height:2;">1️⃣ 低溫史特林引擎<br>用溫水加熱<br><br>2️⃣ 高溫史特林引擎<br>用蠟燭加熱<br><br>3️⃣ 對比溫度與轉速</div>
+    <canvas id="c9" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="10">
+<div class="slide-content">
+    <div class="slide-title">熱膨脹的力量</div>
+    <div style="font-size:22px;text-align:center;margin:30px;line-height:2.2;">溫度↑ → 分子運動快 → 互相推擠<br><br>氣體膨脹 → 龐大推力<br><br><span style="color:#FFD700;font-size:26px;">熱漲冷縮的力量！</span></div>
+    <canvas id="c10" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="11">
+<div class="slide-content">
+    <div class="slide-title">低溫演示準備</div>
+    <div style="font-size:20px;text-align:center;margin:30px;line-height:2.2;">Step 1: 用40-50°C溫水<br>Step 2: 放在溫水上<br>Step 3: 輕輕轉動開始<br>Step 4: 觀察轉速<br>Step 5: 冷卻後變化</div>
+    <canvas id="c11" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="12">
+<div class="slide-content">
+    <div class="slide-title">認真觀察 - 低溫</div>
+    <div style="font-size:20px;text-align:center;margin:30px;line-height:2.2;">• 何時開始轉動？<br>• 轉速有多快？<br>• 溫度越高越快嗎？<br>• 停止加熱後？<br>• 為什麼最後停止？</div>
+    <canvas id="c12" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="13">
+<div class="slide-content">
+    <div class="slide-title">高溫演示 ⚠️安全</div>
+    <div style="font-size:20px;text-align:center;margin:30px;line-height:2.2;">✓ 必須戴安全眼鏡<br>✓ 離引擎至少20cm<br>✓ 不靠近火焰<br>✓ 不碰引擎<br>✓ 不適立即舉手<br><br><span style="color:#FFD700;">安全是第一優先</span></div>
+    <canvas id="c13" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="14">
+<div class="slide-content">
+    <div class="slide-title">高溫演示過程</div>
+    <div style="font-size:20px;text-align:center;margin:30px;line-height:2.2;">Step 1: 點燃蠟燭<br>Step 2: 引擎靠近火焰<br>Step 3: 開始運轉<br>Step 4: 轉速加快<br>Step 5: 移除蠟燭<br>Step 6: 冷卻</div>
+    <canvas id="c14" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="15">
+<div class="slide-content">
+    <div class="slide-title">認真觀察 - 高溫</div>
+    <div style="font-size:20px;text-align:center;margin:30px;line-height:2.2;">• 低溫和高溫轉速差異<br>• 變化有多劇烈？<br>• 溫度影響有多大？<br>• 蠟燭移除後？<br>• 為什麼要不斷燃料？</div>
+    <canvas id="c15" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="16">
+<div class="slide-content">
+    <div class="slide-title">溫度與轉速關係</div>
+    <div style="font-size:22px;text-align:center;margin:30px;line-height:2;"><span style="color:#FFD700;font-size:26px;">溫度差越大 → 轉速越快</span><br><br>理由：<br>熱部分膨脹力強<br>冷部分收縮力強<br>= 推動力更大<br>= 轉速更快<br><br><span style="color:#FFD700;">卡諾效率</span></div>
+    <canvas id="c16" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="17">
+<div class="slide-content">
+    <div class="slide-title">現代應用與未來</div>
+    <div style="font-size:22px;text-align:center;margin:30px;line-height:2;">為什麼還在研究？<br><br>☀️ 太陽能驅動<br>♻️ 廢熱回收<br>🔇 噪音小<br>🌍 環保友善<br><br><span style="color:#FFD700;">未來的太陽能汽車</span></div>
+    <canvas id="c17" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="18">
+<div class="slide-content">
+    <div class="slide-title">蒸汽龐克文化</div>
+    <div style="font-size:22px;text-align:center;margin:30px;line-height:2;">科幻小說的一個流派<br>融合維多利亞時代美學和幻想<br><br>特點：蒸汽機、齒輪、銅管<br>冒險精神、創新想像<br>工業時代的美感<br><br><span style="color:#FFD700;">你想設計什麼？</span></div>
+    <canvas id="c18" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="19">
+<div class="slide-content">
+    <div class="slide-title">效率測試</div>
+    <div style="font-size:18px;text-align:center;margin:20px;">調整水量觀察效率：</div>
+    <div style="margin:30px;display:flex;flex-direction:column;align-items:center;gap:20px;">
+        <div><label style="font-size:18px;">水的體積：</label>
+            <input type="range" id="slider19" min="0" max="100" value="50" style="width:300px;">
+            <div id="out19" style="font-size:20px;color:#FFD700;margin-top:10px;">50%</div>
+        </div>
+        <div id="eff19" style="font-size:18px;background:rgba(231,76,60,0.1);padding:15px;border-radius:10px;width:300px;text-align:center;">效率：中等</div>
+    </div>
+    <canvas id="c19" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="20">
+<div class="slide-content">
+    <div class="slide-title">為什麼要安全閥？</div>
+    <div style="font-size:22px;text-align:center;margin:30px;line-height:2;">蒸汽爆炸的危險！<br><br>密閉容器壓力過高 → 爆炸<br><br>安全閥的作用：<br>✓ 監控壓力<br>✓ 自動釋放過多蒸汽<br>✓ 保護機器安全<br><br><span style="color:#FFD700;">蒸汽時代最重要的發明</span></div>
+    <canvas id="c20" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="21">
+<div class="slide-content">
+    <div class="slide-title">水三態粒子演示</div>
+    <div style="font-size:18px;text-align:center;margin:20px;">固態、液態、氣態運動：</div>
+    <div style="display:flex;gap:40px;justify-content:center;margin:30px;">
+        <div style="text-align:center;"><div style="font-size:16px;margin-bottom:15px;">❄️ 固態</div>
+            <canvas id="c21a" class="scene-canvas" width="150" height="150"></canvas>
+        </div>
+        <div style="text-align:center;"><div style="font-size:16px;margin-bottom:15px;">💧 液態</div>
+            <canvas id="c21b" class="scene-canvas" width="150" height="150"></canvas>
+        </div>
+        <div style="text-align:center;"><div style="font-size:16px;margin-bottom:15px;">☁️ 氣態</div>
+            <canvas id="c21c" class="scene-canvas" width="150" height="150"></canvas>
+        </div>
+    </div>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="22">
+<div class="slide-content">
+    <div class="slide-title">蒸汽壓力模擬</div>
+    <div style="font-size:18px;text-align:center;margin:20px;">調整溫度看壓力變化：</div>
+    <div style="margin:30px;display:flex;flex-direction:column;align-items:center;gap:20px;">
+        <div><label style="font-size:18px;">溫度：</label>
+            <input type="range" id="slider22" min="0" max="200" value="80" style="width:300px;">
+            <div id="out22" style="font-size:20px;color:#FFD700;margin-top:10px;">80°C</div>
+        </div>
+        <div id="press22" style="font-size:18px;background:rgba(231,76,60,0.1);padding:15px;border-radius:10px;width:300px;text-align:center;">壓力：中等</div>
+    </div>
+    <canvas id="c22" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="23">
+<div class="slide-content">
+    <div class="slide-title">知識測驗 - 第一部分</div>
+    <div class="quiz-container">
+        <div class="quiz-card" onclick="check(this,1)">外燃機靠什麼動力？<br><span class="quiz-emoji">🔥</span></div>
+        <div class="quiz-card" onclick="check(this,2)">蒸汽從哪裡來？<br><span class="quiz-emoji">💨</span></div>
+        <div class="quiz-card" onclick="check(this,3)">為什麼要安全閥？<br><span class="quiz-emoji">⚙️</span></div>
+        <div class="quiz-card" onclick="check(this,4)">什麼是效率？<br><span class="quiz-emoji">📊</span></div>
+    </div>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="30">
+<div class="slide-content">
+    <div class="slide-title">互動練習 - 溫度效應</div>
+    <div style="font-size:20px;text-align:center;margin:30px;">調整溫度，觀察引擎性能變化</div>
+    <div style="margin:30px;display:flex;flex-direction:column;align-items:center;gap:20px;">
+        <div><label style="font-size:18px;">熱部分溫度：</label>
+            <input type="range" id="hotTempSlider" min="20" max="200" value="80" style="width:300px;">
+            <div id="hotTempDisplay" style="font-size:20px;color:#FFD700;margin-top:10px;">80°C</div>
+        </div>
+        <div id="performanceIndicator" style="font-size:18px;background:rgba(231,76,60,0.1);padding:15px;border-radius:10px;width:350px;text-align:center;color:#FFD700;font-weight:bold;">
+            預測轉速：低
+        </div>
+        <button class="btn" onclick="addStars(2);">觀察完成</button>
+    </div>
+    <canvas id="c30" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="31">
+<div class="slide-content">
+    <div class="slide-title">實驗總結與反思</div>
+    <div style="font-size:20px;text-align:center;margin:30px;line-height:2.2;">
+        <div style="background:rgba(231,76,60,0.1);padding:20px;border-radius:15px;margin:15px;">
+            🔬 <strong>你發現了什麼？</strong><br>
+            溫度差異如何影響轉速<br>
+            燃料消耗與性能的平衡<br>
+            安全性與效率的權衡
+        </div>
+        <button class="btn" onclick="addStars(5);unlock(4);">完成實驗</button>
+    </div>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="32">
+<div class="slide-content">
+    <div class="slide-title">知識測驗 - 第二部分</div>
+    <div class="quiz-container">
+        <div class="quiz-card" onclick="check(this,5)">史特林引擊由誰發明？<br><span class="quiz-emoji">👨</span></div>
+        <div class="quiz-card" onclick="check(this,6)">最適合的燃料是什麼？<br><span class="quiz-emoji">⛽</span></div>
+        <div class="quiz-card" onclick="check(this,7)">高溫時為什麼要小心？<br><span class="quiz-emoji">⚠️</span></div>
+        <div class="quiz-card" onclick="check(this,8)">未來有什麼應用前景？<br><span class="quiz-emoji">🔮</span></div>
+    </div>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="33">
+<div class="slide-content">
+    <div class="slide-title">深度探討：卡諾循環</div>
+    <div style="font-size:18px;text-align:center;margin:30px;line-height:2.2;background:rgba(231,76,60,0.08);padding:20px;border-radius:15px;">
+        <div style="color:#FFD700;font-size:20px;margin-bottom:10px;">熱機效率的物理極限</div>
+        效率 = 1 - (冷部分溫度 / 熱部分溫度)<br>
+        <strong>溫度越高，效率越好</strong><br>
+        <strong>冷部分越冷，效率越好</strong><br><br>
+        例如：<br>熱：100°C，冷：0°C → 效率26.7%<br>
+        熱：200°C，冷：0°C → 效率35.2%
+    </div>
+    <canvas id="c33" class="scene-canvas" width="600" height="120"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="34">
+<div class="slide-content">
+    <div class="slide-title">工程材料選擇</div>
+    <div style="font-size:18px;text-align:center;margin:30px;">外燃機各部件需要什麼材料？</div>
+    <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:15px;margin:20px;max-width:700px;margin-left:auto;margin-right:auto;">
+        <div style="background:rgba(231,76,60,0.1);padding:15px;border-radius:10px;border:2px solid rgba(255,215,0,0.3);">
+            <div style="font-size:20px;font-weight:bold;color:#FFD700;margin-bottom:8px;">⚡ 熱交換器</div>
+            <div style="font-size:14px;">銅：導熱快<br>金：耐腐蝕<br>不鏽鋼：耐高溫</div>
+        </div>
+        <div style="background:rgba(231,76,60,0.1);padding:15px;border-radius:10px;border:2px solid rgba(255,215,0,0.3);">
+            <div style="font-size:20px;font-weight:bold;color:#FFD700;margin-bottom:8px;">🔩 活塞桿</div>
+            <div style="font-size:14px;">鋼：強度高<br>陶瓷：絕緣<br>鎢：極耐高溫</div>
+        </div>
+        <div style="background:rgba(231,76,60,0.1);padding:15px;border-radius:10px;border:2px solid rgba(255,215,0,0.3);">
+            <div style="font-size:20px;font-weight:bold;color:#FFD700;margin-bottom:8px;">🛡️ 密封件</div>
+            <div style="font-size:14px;">橡膠：彈性好<br>石墨：耐磨<br>聚四氟乙烯：低摩擦</div>
+        </div>
+        <div style="background:rgba(231,76,60,0.1);padding:15px;border-radius:10px;border:2px solid rgba(255,215,0,0.3);">
+            <div style="font-size:20px;font-weight:bold;color:#FFD700;margin-bottom:8px;">⚙️ 軸承</div>
+            <div style="font-size:14px;">滾珠軸承：低摩擦<br>滑動軸承：耐高溫<br>磁軸承：零摩擦</div>
+        </div>
+    </div>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="35">
+<div class="slide-content">
+    <div class="slide-title">常見問題排查</div>
+    <div style="font-size:18px;margin:30px;">
+        <div style="background:rgba(231,76,60,0.1);padding:15px;border-radius:10px;margin:10px;border-left:4px solid #FFD700;">
+            <strong style="color:#FFD700;">❌ 問題：引擎不轉</strong><br>
+            ✓ 檢查：溫度足夠嗎？(最少40°C)<br>
+            ✓ 檢查：有無氣泡堵塞？<br>
+            ✓ 檢查：活塞是否卡住？
+        </div>
+        <div style="background:rgba(231,76,60,0.1);padding:15px;border-radius:10px;margin:10px;border-left:4px solid #FFD700;">
+            <strong style="color:#FFD700;">❌ 問題：轉速不穩定</strong><br>
+            ✓ 檢查：溫度波動？<br>
+            ✓ 檢查：液體蒸發？<br>
+            ✓ 檢查：活塞磨損？
+        </div>
+        <div style="background:rgba(231,76,60,0.1);padding:15px;border-radius:10px;margin:10px;border-left:4px solid #FFD700;">
+            <strong style="color:#FFD700;">❌ 問題：過熱警告</strong><br>
+            ✓ 檢查：溫度超過極限？<br>
+            ✓ 檢查：冷卻效果足夠？<br>
+            ✓ 檢查：安全閥開啟？
+        </div>
+    </div>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="36">
+<div class="slide-content">
+    <div class="slide-title">歷史與科技革新</div>
+    <div style="font-size:18px;text-align:center;margin:30px;line-height:2.2;">
+        <div style="background:rgba(231,76,60,0.08);padding:20px;border-radius:15px;margin:15px;">
+            <strong style="color:#FFD700;font-size:20px;">1816年：羅伯特·史特林發明</strong><br>
+            蘇格蘭牧師發明的安全、可靠的熱機<br>
+            比內燃機早50年出現！
+        </div>
+        <div style="background:rgba(231,76,60,0.08);padding:20px;border-radius:15px;margin:15px;">
+            <strong style="color:#FFD700;font-size:20px;">為什麼內燃機勝出？</strong><br>
+            • 功率密度更高<br>
+            • 成本更低<br>
+            • 燃油更便宜<br>
+            • 加油更便利
+        </div>
+        <div style="background:rgba(231,76,60,0.08);padding:20px;border-radius:15px;margin:15px;">
+            <strong style="color:#FFD700;font-size:20px;">現在為什麼重新關注？</strong><br>
+            ☀️ 可用太陽能<br>
+            ♻️ 環保無污染<br>
+            🔇 運行安靜<br>
+            🌱 廢熱回收
+        </div>
+    </div>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="37">
+<div class="slide-content">
+    <div class="slide-title">你的創意挑戰 - 設計改進</div>
+    <div style="font-size:20px;text-align:center;margin:30px;background:rgba(231,76,60,0.1);padding:25px;border-radius:15px;border:2px solid #FFD700;">
+        <div style="color:#FFD700;font-size:22px;margin-bottom:15px;">🚀 改進史特林引擎</div>
+        假設你是一位工程師，要改進現有設計:<br><br>
+        <div style="text-align:left;display:inline-block;background:rgba(0,0,0,0.3);padding:20px;border-radius:10px;margin:15px;">
+            • 如何增加轉速？<br>
+            • 如何提高效率？<br>
+            • 如何使用廉價燃料？<br>
+            • 如何減少噪音和振動？<br>
+            • 如何使其更輕便？
+        </div><br>
+        <button class="btn" onclick="addStars(10);unlock(4);">提交設計方案</button>
+    </div>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="24">
+<div class="slide-content">
+    <div class="slide-title">實驗活動：水量測試</div>
+    <div style="font-size:20px;text-align:center;margin:30px;">測試不同水量對轉速的影響</div>
+    <button class="btn" onclick="addStars(5);unlock(0);">完成測試 ✓</button>
+    <canvas id="c24" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="25">
+<div class="slide-content">
+    <div class="slide-title">實驗活動：效率記錄</div>
+    <div style="font-size:20px;text-align:center;margin:30px;">記錄不同條件下的效率</div>
+    <button class="btn" onclick="addStars(5);unlock(1);">完成記錄 ✓</button>
+    <canvas id="c25" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="26">
+<div class="slide-content">
+    <div class="slide-title">實驗活動：蒸汽觀察</div>
+    <div style="font-size:20px;text-align:center;margin:30px;">觀察蒸汽產生和冷凝現象</div>
+    <button class="btn" onclick="addStars(5);unlock(2);">完成觀察 ✓</button>
+    <canvas id="c26" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="27">
+<div class="slide-content">
+    <div class="slide-title">設計挑戰：改進引擎</div>
+    <div style="font-size:20px;text-align:center;margin:30px;">設計你自己的外燃機改良版本</div>
+    <button class="btn" onclick="addStars(10);unlock(3);">完成設計 ✓</button>
+    <canvas id="c27" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="28">
+<div class="slide-content">
+    <div class="slide-title">課堂總結</div>
+    <div style="font-size:22px;text-align:center;margin:30px;line-height:1.8;">今天你學到了：<br><br>✓ 外燃機vs內燃機<br>✓ 史特林引擎原理<br>✓ 溫度影響性能<br>✓ 熱能轉化為機械能<br>✓ 古代技術的未來應用</div>
+    <canvas id="c28" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="29">
+<div class="slide-content">
+    <div style="font-size:64px;margin-bottom:20px;animation:bounce 1s infinite;">🏆</div>
+    <div class="slide-title">恭喜完成課程！</div>
+    <div style="font-size:20px;color:rgba(255,255,255,0.8);margin:30px;text-align:center;">你已探索蒸汽龐克的世界<br>理解了最早的動力機器<br>下次看到發電廠或工業設施<br>你會想起熱能與機械的對話<br><br><span style="color:#FFD700;font-size:24px;">#轟隆隆外燃機 #蒸汽龐克 #熱能轉化</span></div>
+</div>
+</div>
+
+</div>
+
+<script>
+let currentSlide=1,starCount=0,achievements=[false,false,false,false,false];const totalSlides=37;
+window.addEventListener('DOMContentLoaded',function(){initStarfield();initParticles();initSlides();gotoSlide(1);});
+function initStarfield(){const c=document.getElementById('starfieldCanvas');const ctx=c.getContext('2d');c.width=window.innerWidth;c.height=window.innerHeight;ctx.fillStyle='#0a0a2e';ctx.fillRect(0,0,c.width,c.height);for(let i=0;i<200;i++){ctx.fillStyle='rgba(255,255,255,'+(Math.random()*0.5+0.3)+')';ctx.fillRect(Math.random()*c.width,Math.random()*c.height,Math.random()*2,Math.random()*2);}}
+function initParticles(){const c=document.getElementById('particleCanvas');const ctx=c.getContext('2d');c.width=window.innerWidth;c.height=window.innerHeight;const p=[];function animate(){ctx.clearRect(0,0,c.width,c.height);if(Math.random()<0.3){p.push({x:Math.random()*c.width,y:c.height,vy:-Math.random()*3,life:1});}for(let i=p.length-1;i>=0;i--){const x=p[i];x.y+=x.vy;x.life-=0.01;if(x.life<=0)p.splice(i,1);else{ctx.fillStyle='rgba(231,76,60,'+x.life+')';ctx.fillRect(x.x,x.y,2,2);}}requestAnimationFrame(animate);}animate();}
+function initSlides(){const container=document.getElementById('slideContainer');document.querySelectorAll('.slide-tpl').forEach(tpl=>{const slide=document.createElement('div');slide.className='slide';slide.innerHTML=tpl.innerHTML;slide.setAttribute('data-slide',tpl.getAttribute('data-slide'));container.appendChild(slide);});}
+function gotoSlide(n){currentSlide=Math.max(1,Math.min(n,totalSlides));document.querySelectorAll('.slide').forEach(s=>s.classList.remove('active'));document.querySelector(`.slide[data-slide="${currentSlide}"]`)?.classList.add('active');document.getElementById('pageIndicator').textContent=`${currentSlide} / ${totalSlides}`;}
+function nextSlide(){gotoSlide(currentSlide+1);}function prevSlide(){gotoSlide(currentSlide-1);}function addStars(n){starCount+=n;document.querySelector('.star-count').textContent=starCount;}
+function unlock(i){if(!achievements[i]){achievements[i]=true;document.querySelectorAll('.badge')[i].classList.remove('locked');document.querySelectorAll('.badge')[i].classList.add('unlocked');}}
+function check(el,q){el.style.background='rgba(46,204,113,0.3)';el.classList.add('disabled');addStars(3);}
+document.getElementById('slider19')?.addEventListener('input',(e)=>{const v=e.target.value;document.getElementById('out19').textContent=v+'%';document.getElementById('eff19').textContent='效率：'+(v<30?'低':v<70?'中等':'高');});
+document.getElementById('slider22')?.addEventListener('input',(e)=>{const v=e.target.value;document.getElementById('out22').textContent=v+'°C';document.getElementById('press22').textContent='壓力：'+(v<50?'低':v<150?'中等':'高');});
+document.getElementById('hotTempSlider')?.addEventListener('input',(e)=>{const v=e.target.value;document.getElementById('hotTempDisplay').textContent=v+'°C';document.getElementById('performanceIndicator').textContent='預測轉速：'+(v<40?'靜止':v<80?'低':v<150?'中等':'高速');});
+document.addEventListener('keydown',(e)=>{if(e.key==='ArrowRight')nextSlide();if(e.key==='ArrowLeft')prevSlide();});
+for(let i=3;i<=37;i++){const c=document.getElementById('c'+i);if(c){const ctx=c.getContext('2d');ctx.fillStyle='rgba(231,76,60,0.1)';ctx.fillRect(10,10,c.width-20,c.height-20);ctx.strokeStyle='#FFD700';ctx.lineWidth=2;ctx.strokeRect(10,10,c.width-20,c.height-20);}}
+['21a','21b','21c'].forEach(id=>{const c=document.getElementById('c'+id);if(c){const ctx=c.getContext('2d');ctx.fillStyle='rgba(231,76,60,0.1)';ctx.fillRect(5,5,c.width-10,c.height-10);}});
+</script>
+</body>
+</html>

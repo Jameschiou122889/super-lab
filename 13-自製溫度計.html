@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>自製溫度計 - 互動教學簡報</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body { width: 100%; height: 100%; font-family: 'Arial', 'Microsoft YaHei', sans-serif; background: #0a0a2e; color: #fff; overflow: hidden; user-select: none; }
+        body { position: relative; }
+        #particleCanvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 50; }
+        #starfieldCanvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+        #slideContainer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; perspective: 1000px; }
+        .slide { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; opacity: 0; transform: translateX(100%); transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55); z-index: 1; background: transparent; }
+        .slide.active { opacity: 1; transform: translateX(0); z-index: 10; }
+        .slide.prev { opacity: 0; transform: translateX(-100%); z-index: 1; }
+        .slide-content { width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; position: relative; z-index: 2; padding: 40px; padding-bottom: 70px; overflow-y: auto; }
+        .slide-title { font-size: 64px; font-weight: bold; margin-bottom: 30px; text-align: center; color: #e74c3c; text-shadow: 0 0 20px rgba(231, 76, 60, 0.5); letter-spacing: 4px; animation: titleGlow 2s ease-in-out infinite; }
+        @keyframes titleGlow { 0%, 100% { text-shadow: 0 0 20px rgba(231, 76, 60, 0.5); } 50% { text-shadow: 0 0 40px rgba(231, 76, 60, 0.8); } }
+        .btn { padding: 15px 40px; font-size: 24px; background: #e74c3c; color: white; border: none; border-radius: 50px; cursor: pointer; margin: 10px; font-weight: bold; box-shadow: 0 4px 15px rgba(231, 76, 60, 0.4); transition: all 0.3s ease; letter-spacing: 2px; }
+        .btn:hover { transform: scale(1.1); box-shadow: 0 6px 20px rgba(231, 76, 60, 0.6); }
+        .btn:active { transform: scale(0.95); }
+        .btn:disabled { opacity: 0.5; pointer-events: none; }
+        #slideDots { display: flex; gap: 6px; }
+        .dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(231, 76, 60, 0.3); cursor: pointer; transition: all 0.3s ease; }
+        .dot.active { background: #e74c3c; box-shadow: 0 0 10px rgba(231, 76, 60, 0.8); transform: scale(1.3); }
+        .quiz-container { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; width: 100%; max-width: 900px; padding: 20px; }
+        .quiz-card { background: linear-gradient(135deg, rgba(231, 76, 60, 0.2), rgba(231, 76, 60, 0.15)); border: 3px solid #e74c3c; border-radius: 20px; padding: 25px; text-align: center; cursor: pointer; transition: all 0.3s ease; font-size: 28px; font-weight: bold; min-height: 130px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 10px; }
+        .quiz-card:hover { transform: scale(1.05); box-shadow: 0 0 20px rgba(231, 76, 60, 0.8); border-color: #e74c3c; }
+        .quiz-card.answered { pointer-events: none; }
+        .quiz-card.answered.correct { background: rgba(76, 175, 80, 0.3); border-color: #4CAF50; }
+        .quiz-card.answered.incorrect { background: rgba(244, 67, 54, 0.3); border-color: #F44336; }
+        #starCounter { position: fixed; top: 20px; right: 20px; font-size: 28px; background: rgba(231, 76, 60, 0.1); padding: 10px 20px; border-radius: 20px; border: 2px solid #e74c3c; z-index: 100; display: flex; align-items: center; gap: 10px; }
+        .star-count { font-weight: bold; color: #e74c3c; }
+        #teacherPanel { position: fixed; top: 0; left: 0; width: 100%; background: rgba(0, 0, 0, 0.9); color: #fff; padding: 30px; transform: translateY(-100%); transition: transform 0.3s ease; z-index: 200; max-height: 40%; overflow-y: auto; border-bottom: 3px solid #e74c3c; }
+        #teacherPanel.visible { transform: translateY(0); }
+        .teacher-title { font-size: 28px; color: #e74c3c; margin-bottom: 15px; font-weight: bold; }
+        .teacher-content { font-size: 18px; line-height: 1.6; color: #e0e0e0; }
+        .scene-canvas { background: transparent; border: none; max-width: 100%; }
+        input[type="range"] { width: 100%; height: 10px; border-radius: 5px; background: linear-gradient(to right, #e74c3c, #c0392b); outline: none; -webkit-appearance: none; appearance: none; cursor: pointer; max-width: 400px; }
+        input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 30px; height: 30px; border-radius: 50%; background: #e74c3c; cursor: pointer; box-shadow: 0 0 10px rgba(231, 76, 60, 0.8); }
+        @media (max-width: 768px) {
+            .slide-title { font-size: 42px; }
+            .btn { padding: 12px 30px; font-size: 18px; }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="starfieldCanvas"></canvas>
+    <canvas id="particleCanvas"></canvas>
+    <div id="slideContainer"></div>
+    <div id="starCounter"><span>⭐</span><span class="star-count">0</span></div>
+    <div id="navBar" style="position:fixed;bottom:0;left:0;right:0;height:50px;background:rgba(0,0,0,0.7);display:flex;align-items:center;justify-content:space-between;padding:0 20px;z-index:200;backdrop-filter:blur(5px);border-top:1px solid rgba(231,76,60,0.2);">
+        <div style="display:flex;align-items:center;gap:15px;">
+            <button onclick="prevSlide()" style="background:none;border:1px solid rgba(231,76,60,0.4);color:#e74c3c;padding:5px 15px;border-radius:8px;cursor:pointer;font-size:16px;">← 上一頁</button>
+            <span id="pageIndicator" style="color:#e74c3c;font-size:16px;min-width:80px;text-align:center;">1 / 29</span>
+            <button onclick="nextSlide()" style="background:none;border:1px solid rgba(231,76,60,0.4);color:#e74c3c;padding:5px 15px;border-radius:8px;cursor:pointer;font-size:16px;">下一頁 →</button>
+        </div>
+        <div id="slideDots" style="position:static;transform:none;display:flex;gap:6px;"></div>
+    </div>
+    <div id="teacherPanel">
+        <div class="teacher-title">👨‍🏫 教師備註</div>
+        <div class="teacher-content" id="teacherContent"></div>
+    </div>
+
+<div id="slideTemplates" style="display:none;">
+
+<div class="slide-tpl" data-slide="1">
+<div class="slide-content">
+    <div style="font-size:150px;margin-bottom:30px;">🌡️</div>
+    <div class="slide-title" style="animation:none;">自製溫度計</div>
+    <div style="font-size:22px;color:rgba(255,255,255,0.6);margin-bottom:30px;">古代氣象學家的智慧</div>
+    <button class="btn" id="startBtn">開始學習 ▶</button>
+    <button class="btn" onclick="nextSlide()" style="margin-top:15px;">看看簡介 📚</button>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="2">
+<div class="slide-content">
+    <div class="slide-title">今天的任務</div>
+    <div style="font-size:22px;text-align:center;max-width:700px;margin:30px;line-height:1.8;">
+        ✓ 學習物質的熱漲冷縮<br>
+        ✓ 製作屬於自己的溫度計<br>
+        ✓ 成為古代氣象學家<br><br>
+        ⚠️ 安全提醒：小心熱水，小心玻璃管，不要飲用液體
+    <button class="btn" onclick="nextSlide()" style="margin-top:30px;">開始任務 🚀</button>
+    </div>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="3">
+<div class="slide-content">
+    <div class="slide-title">古人怎麼知道溫度？</div>
+    <div style="font-size:20px;text-align:center;max-width:750px;line-height:2;">
+        • 溫度計是最近才發明的<br>
+        • 古人用什麼方法測量溫度？<br>
+        • 伽利略製作了最早的溫度計！<br>
+        • 他用玻璃管和液體做到了<br><br>
+        <span style="color:#e74c3c;font-weight:bold;">你準備好成為古代氣象學家了嗎？</span>
+    </div>
+    <button class="btn" onclick="nextSlide()" style="margin-top:30px;">繼續 ▶</button>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="4">
+<div class="slide-content">
+    <div class="slide-title">物質的三種狀態</div>
+    <div style="font-size:20px;text-align:center;max-width:700px;line-height:2.2;">
+        <span style="background:rgba(231,76,60,0.2);padding:10px 20px;border-radius:10px;margin:5px;">固體</span> | <span style="background:rgba(231,76,60,0.2);padding:10px 20px;border-radius:10px;margin:5px;">液體</span> | <span style="background:rgba(231,76,60,0.2);padding:10px 20px;border-radius:10px;margin:5px;">氣體</span><br><br>
+        受熱時：固體膨脹少 → 液體膨脹中等 → 氣體膨脹最多<br>
+        受冷時：固體收縮少 → 液體收縮中等 → 氣體收縮最多
+    </div>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="5">
+<div class="slide-content">
+    <div class="slide-title">熱漲冷縮的原理</div>
+    <div style="font-size:20px;text-align:center;max-width:700px;line-height:2.2;">
+        溫度低<br>
+        ↓<br>
+        原子運動慢，距離近<br>
+        ↓<br>
+        加熱<br>
+        ↓<br>
+        原子運動快，距離遠<br>
+        ↓<br>
+        溫度高<br>
+        ↓<br>
+        <span style="color:#e74c3c;font-weight:bold;font-size:24px;">物質體積變大！</span>
+    <button class="btn" onclick="nextSlide()" style="margin-top:30px;">看動畫 🎬</button>
+    </div>
+    <canvas id="atomicCanvas" width="800" height="200" class="scene-canvas" style="margin:20px;"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="6">
+<div class="slide-content">
+    <div class="slide-title">為什麼選擇液體？</div>
+    <div style="font-size:20px;text-align:center;max-width:700px;line-height:2.2;">
+        ✓ 熱漲冷縮程度適中，變化明顯<br>
+        ✓ 液體會填滿玻璃管，容易觀察<br>
+        ✓ 液體不會蒸發或固化<br>
+        ✓ 可用食用色素著色，便於觀察<br><br>
+        古代常用：水、酒精、水銀
+    <button class="btn" onclick="nextSlide()" style="margin-top:30px;">明白了 ✓</button>
+    </div>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="7">
+<div class="slide-content">
+    <div class="slide-title">溫度計的構造</div>
+    <div style="font-size:20px;text-align:center;max-width:700px;line-height:2.4;">
+        <span style="color:#e74c3c;font-weight:bold;">感應器</span><br>
+        玻璃管 + 液體（會隨溫度變化體積）<br><br>
+        <span style="color:#e74c3c;font-weight:bold;">顯示器</span><br>
+        白紙刻度（標記溫度數值）<br><br>
+        <span style="color:#e74c3c;font-weight:bold;">保護套</span><br>
+        木製座（保護玻璃管不碎裂）
+    </div>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="8">
+<div class="slide-content">
+    <div class="slide-title">伽利略的故事</div>
+    <div style="font-size:20px;text-align:center;max-width:700px;line-height:2.2;">
+        伽利略 (1564-1642)<br>
+        義大利科學家<br><br>
+        🔬 發明了最早的溫度計<br>
+        🔭 改進了望遠鏡<br>
+        ⚖️ 發現自由落體定律<br><br>
+        他是近代科學之父！
+    <button class="btn" onclick="nextSlide()" style="margin-top:30px;">他很厲害 🌟</button>
+    </div>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="9">
+<div class="slide-content">
+    <div class="slide-title">製作溫度計：材料</div>
+    <div style="font-size:20px;text-align:center;max-width:700px;line-height:2.2;">
+        ✓ 玻璃管（感應部分）<br>
+        ✓ 著色清水或酒精（液體）<br>
+        ✓ 白紙（刻度紙）<br>
+        ✓ 木製座（固定器）<br>
+        ✓ 標記筆（寫刻度）<br>
+        ✓ 參考溫度計（對照用）<br><br>
+        一切準備就緒了！
+    <button class="btn" onclick="nextSlide()" style="margin-top:30px;">準備材料 📦</button>
+    </div>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="10">
+<div class="slide-content">
+    <div class="slide-title">第一步：組裝</div>
+    <div style="font-size:20px;text-align:center;max-width:700px;line-height:2.2;">
+        Step 1: 將玻璃管插入木製座<br>
+        Step 2: 玻璃管要直且穩定<br>
+        Step 3: 檢查是否牢固<br>
+        Step 4: 黏貼白紙在玻璃管後面<br>
+        Step 5: 確保白紙平貼且方正<br><br>
+        <span style="color:#e74c3c;font-weight:bold;">組裝完成！</span>
+    <button class="btn" onclick="nextSlide()" style="margin-top:30px;">組裝完成 🔧</button>
+    </div>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="11">
+<div class="slide-content">
+    <div class="slide-title">第二步：填入液體</div>
+    <div style="font-size:20px;text-align:center;max-width:700px;line-height:2.2;">
+        Step 1: 使用著色的清水或酒精<br>
+        Step 2: 慢慢倒入玻璃管<br>
+        Step 3: 倒至七分滿（留膨脹空間）<br>
+        Step 4: 輕輕搖晃均勻混合<br>
+        Step 5: 檢查液面是否清楚可見<br><br>
+        <span style="color:#e74c3c;font-weight:bold;">七分滿很重要！</span>
+    <button class="btn" onclick="nextSlide()" style="margin-top:30px;">下一步 ▶</button>
+    </div>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="12">
+<div class="slide-content">
+    <div class="slide-title">第三步：高溫校準</div>
+    <div style="font-size:20px;text-align:center;max-width:700px;line-height:2.2;">
+        Step 1: 準備80-90°C的熱水<br>
+        Step 2: 將溫度計浸入熱水中<br>
+        Step 3: 用參考溫度計測量確切溫度<br>
+        Step 4: 在液面位置標記溫度<br>
+        Step 5: 寫上溫度數字<br><br>
+        <span style="color:#e74c3c;font-weight:bold;">⚠️ 老師操作熱水！</span>
+    <button class="btn" onclick="nextSlide()" style="margin-top:30px;">看著老師 👀</button>
+    </div>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="13">
+<div class="slide-content">
+    <div class="slide-title">第四步：低溫校準</div>
+    <div style="font-size:20px;text-align:center;max-width:700px;line-height:2.2;">
+        Step 1: 準備冰水或冰塊<br>
+        Step 2: 將溫度計浸入冰水中<br>
+        Step 3: 用參考溫度計測量溫度<br>
+        Step 4: 在液面位置標記溫度<br>
+        Step 5: 寫上溫度數字<br><br>
+        <span style="color:#e74c3c;font-weight:bold;">觀察液面的下降！</span>
+    </div>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="14">
+<div class="slide-content">
+    <div class="slide-title">第五步：完成刻度</div>
+    <div style="font-size:20px;text-align:center;max-width:700px;line-height:2.2;">
+        高溫點（80°C）和低溫點（0°C）之間<br>
+        ↓<br>
+        計算間距，均勻標記每10度<br>
+        ↓<br>
+        也可以標記室溫（約25°C）<br>
+        ↓<br>
+        <span style="color:#e74c3c;font-weight:bold;font-size:24px;">現在你的溫度計完成了！</span>
+    <button class="btn" onclick="nextSlide()" style="margin-top:30px;">完成！🎉</button>
+    </div>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="15">
+<div class="slide-content">
+    <div class="slide-title">如何讀取溫度</div>
+    <div style="font-size:20px;text-align:center;max-width:700px;line-height:2.2;">
+        1. 將溫度計直立放置<br>
+        2. 視線與液面頂端保持水平<br>
+        3. 液面頂端所對應的刻度就是溫度<br>
+        4. 等待液體穩定後再讀數<br>
+        5. 不要用手握住玻璃管上部<br><br>
+        <span style="color:#e74c3c;font-weight:bold;">體溫會影響讀數！</span>
+    <button class="btn" onclick="nextSlide()" style="margin-top:30px;">讀懂了 📖</button>
+    </div>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="16">
+<div class="slide-content">
+    <div class="slide-title">關於誤差</div>
+    <div style="font-size:20px;text-align:center;max-width:700px;line-height:2.2;">
+        自製溫度計可能不太準確，因為：<br><br>
+        • 液體填充位置的誤差<br>
+        • 玻璃管內徑不均勻<br>
+        • 刻度標記位置的偏差<br>
+        • 溫度計漂移（液體蒸發）<br><br>
+        <span style="color:#e74c3c;font-weight:bold;">但原理是一樣的！</span>
+    </div>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="17">
+<div class="slide-content">
+    <div class="slide-title">日常生活中的熱漲冷縮</div>
+    <div style="font-size:20px;text-align:center;max-width:700px;line-height:2.2;">
+        🌉 橋樑有伸縮接縫<br>
+        🚗 火車軌道預留間隔<br>
+        ⚙️ 金屬工件要預留膨脹空間<br>
+        🥘 烤盤加熱時會變大<br>
+        ☕ 杯子加熱水會膨脹<br><br>
+        <span style="color:#e74c3c;font-weight:bold;">整個世界都在熱脹冷縮！</span>
+    <button class="btn" onclick="nextSlide()" style="margin-top:30px;">看看更多 🌍</button>
+    </div>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="18">
+<div class="slide-content">
+    <div class="slide-title">課堂總結</div>
+    <button class="btn" onclick="nextSlide()" style="margin-top:30px;">查看總結 📝</button>
+    <div style="font-size:20px;text-align:center;max-width:700px;line-height:2.2;">
+        ✓ 物質的熱漲冷縮原理<br>
+        ✓ 如何製作簡易溫度計<br>
+        ✓ 古人如何測量溫度<br>
+        ✓ 科學原理如何應用於日常生活<br><br>
+        <span style="color:#e74c3c;font-weight:bold;">你已經成為氣象學家了！</span>
+    </div>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="19">
+<div class="slide-content">
+    <div class="slide-title">帶回家挑戰</div>
+    <div style="font-size:20px;text-align:center;max-width:700px;line-height:2.2;">
+        📏 用自製溫度計測量家裡各處溫度<br>
+        ❄️ 測量冰箱、冷凍庫的溫度<br>
+        ☀️ 測量曬得到陽光的地方<br>
+        💧 測量洗澡水的溫度<br>
+        📊 記錄不同時間的氣溫變化<br><br>
+        <span style="color:#e74c3c;font-weight:bold;">把科學帶回家！</span>
+    </div>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="20">
+<div class="slide-content">
+    <div class="slide-title">原子運動與熱膨脹</div>
+    <div style="font-size:18px;text-align:center;max-width:700px;line-height:2;">改變溫度看原子運動如何變化</div>
+    <canvas id="expansionCanvas" width="800" height="250" class="scene-canvas" style="margin:20px;"></canvas>
+    <div style="display:flex;align-items:center;gap:20px;justify-content:center;">
+        <span style="font-size:18px;">溫度：</span>
+        <input type="range" id="tempSlider" min="0" max="100" value="30" style="width:250px;">
+        <span id="tempLabel" style="color:#e74c3c;font-weight:bold;">30°C</span>
+    </div>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="21">
+<div class="slide-content">
+    <div class="slide-title">溫度計液柱變化</div>
+    <div style="font-size:18px;text-align:center;max-width:700px;line-height:2;">液體隨溫度升降而上升或下降</div>
+    <canvas id="thermometerCanvas" width="400" height="300" class="scene-canvas" style="margin:20px;"></canvas>
+    <div style="display:flex;align-items:center;gap:20px;justify-content:center;">
+        <span style="font-size:18px;">溫度：</span>
+        <input type="range" id="thermTempSlider" min="0" max="100" value="20" style="width:250px;">
+        <span id="thermTempLabel" style="color:#e74c3c;font-weight:bold;">20°C</span>
+    </div>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="22">
+<div class="slide-content">
+    <div class="slide-title">溫度計結構標註</div>
+    <canvas id="structureCanvas" width="600" height="300" class="scene-canvas" style="margin:20px;"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="23">
+<div class="slide-content">
+    <div class="slide-title">校準演示</div>
+    <canvas id="calibrationCanvas" width="800" height="250" class="scene-canvas" style="margin:20px;"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="24">
+<div class="slide-content">
+    <div class="slide-title">攝氏華氏轉換</div>
+    <canvas id="conversionCanvas" width="800" height="200" class="scene-canvas" style="margin:20px;"></canvas>
+    <div style="display:flex;align-items:center;gap:20px;justify-content:center;">
+        <span style="font-size:18px;">攝氏：</span>
+        <input type="range" id="celsiusSlider" min="-50" max="150" value="20" style="width:250px;">
+        <span id="celsiusLabel" style="color:#e74c3c;font-weight:bold;">20°C</span>
+    </div>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="25">
+<div class="slide-content">
+    <div class="slide-title">不同液體的膨脹</div>
+    <canvas id="liquidCompareCanvas" width="800" height="250" class="scene-canvas" style="margin:20px;"></canvas>
+    <div style="display:flex;align-items:center;gap:20px;justify-content:center;">
+        <span style="font-size:18px;">溫度：</span>
+        <input type="range" id="liquidTempSlider" min="0" max="100" value="25" style="width:250px;">
+        <span id="liquidTempLabel" style="color:#e74c3c;font-weight:bold;">25°C</span>
+    </div>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="26">
+<div class="slide-content">
+    <div class="slide-title">熱傳導動畫</div>
+    <canvas id="conductionCanvas" width="800" height="250" class="scene-canvas" style="margin:20px;"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="27">
+<div class="slide-content">
+    <div class="slide-title">體溫測量</div>
+    <canvas id="bodyTempCanvas" width="600" height="300" class="scene-canvas" style="margin:20px;"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="28">
+<div class="slide-content">
+    <div class="slide-title">深入思考</div>
+    <div style="font-size:20px;text-align:center;max-width:700px;line-height:2.2;">
+        💭 為什麼不同液體膨脹程度不同？<br>
+        💭 為什麼溫度計需要預留空間？<br>
+        💭 什麼液體最適合做溫度計？<br>
+        💭 現代電子溫度計如何工作？<br><br>
+        <span style="color:#e74c3c;font-weight:bold;">科學充滿了疑問！</span>
+    </div>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="29">
+<div class="slide-content">
+    <div style="font-size:120px;margin-bottom:30px;">🌡️</div>
+    <div class="slide-title" style="animation:none;">謝謝你的學習！</div>
+    <div style="font-size:22px;color:rgba(255,255,255,0.6);text-align:center;max-width:700px;margin:30px;line-height:2;">
+        現在你擁有自己的溫度測量工具<br>
+        下次看到溫度計時<br>
+        你就能理解它的科學奧祕<br><br>
+        <span style="color:#e74c3c;font-weight:bold;">#自製溫度計 #熱漲冷縮 #古代智慧</span>
+    </div>
+    <div id="finalStars" style="font-size:48px;color:#e74c3c;margin:20px;">⭐ 0</div>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="30">
+<div class="slide-content">
+    <div class="slide-title">🧠 溫度小測驗 (一)</div>
+    <div class="quiz-container">
+        <div class="quiz-card" onclick="checkAnswer(this, true)">🌡️<br>100°C<br>水的沸點</div>
+        <div class="quiz-card" onclick="checkAnswer(this, false)">🌡️<br>50°C<br>水的沸點</div>
+        <div class="quiz-card" onclick="checkAnswer(this, false)">🌡️<br>200°C<br>水的沸點</div>
+        <div class="quiz-card" onclick="checkAnswer(this, false)">🌡️<br>80°C<br>水的沸點</div>
+    </div>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="31">
+<div class="slide-content">
+    <div class="slide-title">🧠 溫度小測驗 (二)</div>
+    <div class="quiz-container">
+        <div class="quiz-card" onclick="checkAnswer(this, false)">❄️<br>-10°C<br>水結冰的溫度</div>
+        <div class="quiz-card" onclick="checkAnswer(this, true)">❄️<br>0°C<br>水結冰的溫度</div>
+        <div class="quiz-card" onclick="checkAnswer(this, false)">❄️<br>10°C<br>水結冰的溫度</div>
+        <div class="quiz-card" onclick="checkAnswer(this, false)">❄️<br>-50°C<br>水結冰的溫度</div>
+    </div>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="32">
+<div class="slide-content">
+    <div class="slide-title">🧠 溫度小測驗 (三)</div>
+    <div class="quiz-container">
+        <div class="quiz-card" onclick="checkAnswer(this, false)">🤒<br>35°C<br>人體正常體溫</div>
+        <div class="quiz-card" onclick="checkAnswer(this, false)">🤒<br>38.5°C<br>人體正常體溫</div>
+        <div class="quiz-card" onclick="checkAnswer(this, true)">🤒<br>36.5°C<br>人體正常體溫</div>
+        <div class="quiz-card" onclick="checkAnswer(this, false)">🤒<br>40°C<br>人體正常體溫</div>
+    </div>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="33">
+<div class="slide-content">
+    <div class="slide-title">🧠 溫度小測驗 (四)</div>
+    <div class="quiz-container">
+        <div class="quiz-card" onclick="checkAnswer(this, false)">🔬<br>氣體<br>溫度計最適合用什麼做液體？</div>
+        <div class="quiz-card" onclick="checkAnswer(this, true)">🔬<br>液體(酒精)<br>溫度計最適合用什麼做液體？</div>
+        <div class="quiz-card" onclick="checkAnswer(this, false)">🔬<br>固體<br>溫度計最適合用什麼做液體？</div>
+        <div class="quiz-card" onclick="checkAnswer(this, false)">🔬<br>電漿<br>溫度計最適合用什麼做液體？</div>
+    </div>
+</div>
+</div>
+
+</div>
+
+<script>
+const state = { currentSlide: 0, totalSlides: 33, stars: 0, achievements: new Set(), teamScores: {}, teacherMode: false, quizDone: {}, examplesRevealed: new Set(), historyRevealed: new Set() };
+const teacherNotes = { 1: "課堂開場。投影課程標題，營造古代科學家的氛圍。", 2: "設定課堂期望與安全規則。讓學生知道今天會學到什麼。", 3: "用歷史故事激發學生的好奇心。介紹伽利略。", 4: "用表格清楚呈現三種物質的熱漲冷縮程度。", 5: "用分子運動來解釋宏觀現象。簡單清楚。", 6: "說明為什麼液體比固體和氣體更適合做溫度計。", 7: "逐一介紹溫度計的各個部分。", 8: "介紹伽利略這位偉大的科學家，激發學生興趣。", 9: "依次展示每個材料，說明其作用。", 10: "清楚列出組裝步驟。", 11: "強調七分滿的重要性（留膨脹空間）。", 12: "強調必須由老師操作熱水，安全第一。", 13: "對比高溫和低溫的液面位置差異。", 14: "說明如何均勻分配中間的刻度。", 15: "教導正確的溫度計使用方法。", 16: "幫助學生理解實驗的局限性，培養科學精神。", 17: "連結實驗與日常生活現象。", 18: "回顧課堂的主要學習成果。", 19: "鼓勵學生延伸實驗到日常生活。", 20: "原子運動與熱膨脹的互動展示。", 21: "液柱升降變化演示。", 22: "溫度計結構標註和說明。", 23: "校準過程的視覺化展示。", 24: "攝氏華氏轉換互動。", 25: "不同液體的膨脹特性。", 26: "熱傳導的動畫展示。", 27: "體溫測量區域說明。", 28: "深入思考的討論題。", 29: "溫暖的結束語，鼓勵對科學的興趣。" };
+
+class Particle { constructor(x, y, vx, vy, life, type) { this.x = x; this.y = y; this.vx = vx; this.vy = vy; this.life = life; this.maxLife = life; this.type = type; this.size = Math.random() * 4 + 2; } update() { this.x += this.vx; this.y += this.vy; this.vy += 0.2; this.life--; } draw(ctx) { const alpha = this.life / this.maxLife; ctx.globalAlpha = alpha; ctx.fillStyle = this.type === 'star' ? '#e74c3c' : '#ff7675'; ctx.beginPath(); ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; } }
+
+class ParticleSystem { constructor() { this.particles = []; } burst(x, y, count, type, speed) { for (let i = 0; i < count; i++) { const angle = (Math.PI * 2 * i) / count; this.particles.push(new Particle(x, y, Math.cos(angle)*speed, Math.sin(angle)*speed, 60, type)); } } update() { this.particles = this.particles.filter(p => p.life > 0); this.particles.forEach(p => p.update()); } draw(ctx) { this.particles.forEach(p => p.draw(ctx)); } clear() { this.particles = []; } }
+
+const particleSystem = new ParticleSystem();
+
+const canvas = document.getElementById('particleCanvas');
+const ctx = canvas.getContext('2d');
+function resizeCanvas() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+resizeCanvas(); window.addEventListener('resize', resizeCanvas);
+
+const starfieldCanvas = document.getElementById('starfieldCanvas');
+const starCtx = starfieldCanvas.getContext('2d');
+const bgStars = [];
+function resizeStarfield() { starfieldCanvas.width = window.innerWidth; starfieldCanvas.height = window.innerHeight; }
+resizeStarfield(); window.addEventListener('resize', resizeStarfield);
+for (let i = 0; i < 200; i++) {
+    bgStars.push({ x: Math.random()*window.innerWidth, y: Math.random()*window.innerHeight, size: Math.random()*2.5+0.5, speed: Math.random()*0.3+0.05, brightness: Math.random(), twinkleSpeed: Math.random()*0.02+0.005 });
+}
+function drawStarfield() {
+    starCtx.clearRect(0, 0, starfieldCanvas.width, starfieldCanvas.height);
+    bgStars.forEach(s => {
+        s.brightness += s.twinkleSpeed;
+        if (s.brightness > 1 || s.brightness < 0.2) s.twinkleSpeed *= -1;
+        s.y += s.speed; if (s.y > starfieldCanvas.height) { s.y = 0; s.x = Math.random()*starfieldCanvas.width; }
+        starCtx.globalAlpha = s.brightness; starCtx.fillStyle = '#fff';
+        starCtx.beginPath(); starCtx.arc(s.x, s.y, s.size, 0, Math.PI*2); starCtx.fill();
+    });
+    starCtx.globalAlpha = 1;
+}
+
+function animate() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    drawStarfield(); particleSystem.update(); particleSystem.draw(ctx);
+    requestAnimationFrame(animate);
+}
+animate();
+
+function addStars(count) { state.stars += count; updateStarCounter(); particleSystem.burst(window.innerWidth - 100, 50, count * 3, 'star', 3); }
+function updateStarCounter() { const c = document.querySelector('.star-count'); if (c) c.textContent = state.stars; }
+function unlockAchievement(id) { if (!state.achievements.has(id)) { state.achievements.add(id); } }
+
+function goToSlide(index) {
+    if (index < 0 || index >= state.totalSlides) return;
+    const slides = document.querySelectorAll('.slide');
+    const oldIndex = state.currentSlide;
+    const isAdj = Math.abs(index - oldIndex) === 1;
+    if (!isAdj) slides.forEach(s => s.style.transition = 'none');
+    slides.forEach((s, i) => { s.classList.remove('active', 'prev'); if (i < index) s.classList.add('prev'); });
+    state.currentSlide = index;
+    slides[index].classList.add('active');
+    if (!isAdj) { void slides[0].offsetWidth; slides.forEach(s => s.style.transition = ''); }
+    updateDots(); updateTeacherNotes();
+    const pi = document.getElementById('pageIndicator'); if (pi) pi.textContent = (index+1) + ' / ' + state.totalSlides;
+
+    if (index === 5) setupAtomicCanvas();
+    if (index === 20) setupExpansionCanvas();
+    if (index === 21) setupThermometerCanvas();
+    if (index === 22) setupStructureCanvas();
+    if (index === 23) setupCalibrationCanvas();
+    if (index === 24) setupConversionCanvas();
+    if (index === 25) setupLiquidCompareCanvas();
+    if (index === 26) setupConductionCanvas();
+    if (index === 27) setupBodyTempCanvas();
+
+    const fs = document.getElementById('finalStars');
+    if (fs && slides[index].contains(fs)) {
+        fs.textContent = '⭐ ' + state.stars;
+        particleSystem.burst(window.innerWidth/2, window.innerHeight/3, 30, 'star', 5);
+    }
+}
+
+function updateDots() { document.querySelectorAll('.dot').forEach((d,i) => d.classList.toggle('active', i===state.currentSlide)); }
+function updateTeacherNotes() { const n = teacherNotes[state.currentSlide+1]; const tc = document.getElementById('teacherContent'); if (n && tc) tc.textContent = n; }
+function nextSlide() { goToSlide(state.currentSlide + 1); }
+function prevSlide() { goToSlide(state.currentSlide - 1); }
+
+let atomicInited = false;
+function setupAtomicCanvas() {
+    if (atomicInited) return; atomicInited = true;
+    const c = document.getElementById('atomicCanvas'); if (!c) return;
+    const cx = c.getContext('2d');
+    cx.fillStyle = '#e74c3c';
+    cx.font = 'bold 16px Arial';
+    cx.textAlign = 'center';
+    cx.fillText('溫度低時', 200, 30);
+    cx.fillText('溫度高時', 600, 30);
+    for (let i = 0; i < 5; i++) {
+        for (let j = 0; j < 5; j++) {
+            cx.beginPath();
+            cx.arc(100 + i*20, 80 + j*20, 3, 0, Math.PI*2);
+            cx.fill();
+        }
+    }
+    for (let i = 0; i < 5; i++) {
+        for (let j = 0; j < 5; j++) {
+            cx.beginPath();
+            cx.arc(500 + i*30, 80 + j*30, 3, 0, Math.PI*2);
+            cx.fill();
+        }
+    }
+    cx.strokeStyle = '#e74c3c';
+    cx.lineWidth = 1;
+    cx.strokeRect(75, 55, 150, 120);
+    cx.strokeRect(475, 55, 150, 120);
+}
+
+let expansionInited = false;
+function setupExpansionCanvas() {
+    if (expansionInited) return; expansionInited = true;
+    const c = document.getElementById('expansionCanvas'); if (!c) return;
+    const cx = c.getContext('2d');
+    const slider = document.getElementById('tempSlider');
+    const label = document.getElementById('tempLabel');
+
+    function draw(temp) {
+        cx.clearRect(0, 0, c.width, c.height);
+        const ratio = temp / 100;
+        const width = 100 + ratio * 100;
+        cx.fillStyle = `rgba(231, 76, 60, ${0.5 + ratio * 0.3})`;
+        cx.fillRect((c.width - width) / 2, 80, width, 80);
+        cx.strokeStyle = '#e74c3c';
+        cx.lineWidth = 2;
+        cx.strokeRect((c.width - width) / 2, 80, width, 80);
+        cx.fillStyle = '#e74c3c';
+        cx.font = 'bold 18px Arial';
+        cx.textAlign = 'center';
+        cx.fillText('物質膨脹程度：' + Math.round(width - 100) + 'px', c.width/2, 200);
+        label.textContent = temp + '°C';
+    }
+
+    slider.addEventListener('input', e => draw(parseInt(e.target.value)));
+    draw(30);
+}
+
+let thermometerInited = false;
+function setupThermometerCanvas() {
+    if (thermometerInited) return; thermometerInited = true;
+    const c = document.getElementById('thermometerCanvas'); if (!c) return;
+    const cx = c.getContext('2d');
+    const slider = document.getElementById('thermTempSlider');
+    const label = document.getElementById('thermTempLabel');
+
+    function draw(temp) {
+        cx.clearRect(0, 0, c.width, c.height);
+        const ratio = temp / 100;
+        cx.strokeStyle = '#e74c3c';
+        cx.lineWidth = 4;
+        cx.beginPath();
+        cx.moveTo(100, 50);
+        cx.lineTo(100, 220);
+        cx.stroke();
+        const liquidHeight = 170 * ratio;
+        cx.fillStyle = '#e74c3c';
+        cx.fillRect(95, 220 - liquidHeight, 10, liquidHeight);
+        for (let i = 0; i <= 10; i++) {
+            const y = 220 - (i * 17);
+            cx.strokeStyle = '#fff';
+            cx.lineWidth = 2;
+            cx.beginPath();
+            cx.moveTo(90, y);
+            cx.lineTo(110, y);
+            cx.stroke();
+            cx.fillStyle = '#fff';
+            cx.font = '14px Arial';
+            cx.textAlign = 'right';
+            cx.fillText((i * 10) + '°C', 85, y + 5);
+        }
+        cx.fillStyle = '#e74c3c';
+        cx.beginPath();
+        cx.arc(100, 240, 20, 0, Math.PI*2);
+        cx.fill();
+        label.textContent = temp + '°C';
+    }
+
+    slider.addEventListener('input', e => draw(parseInt(e.target.value)));
+    draw(20);
+}
+
+let structureInited = false;
+function setupStructureCanvas() {
+    if (structureInited) return; structureInited = true;
+    const c = document.getElementById('structureCanvas'); if (!c) return;
+    const cx = c.getContext('2d');
+    cx.strokeStyle = '#e74c3c';
+    cx.lineWidth = 3;
+    cx.beginPath();
+    cx.moveTo(150, 50);
+    cx.lineTo(150, 200);
+    cx.stroke();
+    cx.fillStyle = '#e74c3c';
+    cx.fillRect(145, 150, 10, 50);
+    cx.beginPath();
+    cx.arc(150, 220, 15, 0, Math.PI*2);
+    cx.stroke();
+    cx.fillStyle = 'rgba(200, 200, 255, 0.3)';
+    cx.fillRect(160, 50, 80, 180);
+    cx.strokeStyle = '#00bcd4';
+    cx.lineWidth = 1;
+    cx.strokeRect(160, 50, 80, 180);
+    for (let i = 0; i <= 9; i++) {
+        cx.strokeStyle = '#00bcd4';
+        cx.lineWidth = 2;
+        cx.beginPath();
+        cx.moveTo(160, 70 + i*20);
+        cx.lineTo(170, 70 + i*20);
+        cx.stroke();
+    }
+    cx.fillStyle = '#fff';
+    cx.font = '14px Arial';
+    cx.textAlign = 'left';
+    cx.fillText('玻璃管', 50, 120);
+    cx.fillText('液體', 100, 170);
+    cx.fillText('刻度紙', 200, 100);
+    cx.fillText('木製座', 120, 250);
+    cx.fillStyle = '#8B4513';
+    cx.fillRect(120, 235, 60, 15);
+}
+
+let calibrationInited = false;
+function setupCalibrationCanvas() {
+    if (calibrationInited) return; calibrationInited = true;
+    const c = document.getElementById('calibrationCanvas'); if (!c) return;
+    const cx = c.getContext('2d');
+    const states = ['冰水\n0°C', '室溫\n25°C', '熱水\n100°C'];
+    const colors = ['#00bcd4', '#FFD700', '#FF6B4A'];
+    const heights = [50, 130, 220];
+    for (let i = 0; i < 3; i++) {
+        const x = 150 + i * 200;
+        cx.strokeStyle = colors[i];
+        cx.lineWidth = 3;
+        cx.beginPath();
+        cx.moveTo(x, 50);
+        cx.lineTo(x, 220);
+        cx.stroke();
+        const liquidHeight = heights[i] - 50;
+        cx.fillStyle = colors[i];
+        cx.fillRect(x - 5, 220 - liquidHeight, 10, liquidHeight);
+        cx.beginPath();
+        cx.arc(x, 235, 12, 0, Math.PI*2);
+        cx.stroke();
+        cx.strokeStyle = colors[i];
+        cx.lineWidth = 2;
+        cx.strokeRect(x - 30, 235, 60, 30);
+        cx.fillStyle = '#fff';
+        cx.font = 'bold 14px Arial';
+        cx.textAlign = 'center';
+        cx.fillText(states[i], x, 280);
+    }
+}
+
+let conversionInited = false;
+function setupConversionCanvas() {
+    if (conversionInited) return; conversionInited = true;
+    const c = document.getElementById('conversionCanvas'); if (!c) return;
+    const cx = c.getContext('2d');
+    const slider = document.getElementById('celsiusSlider');
+    const label = document.getElementById('celsiusLabel');
+
+    function draw(celsius) {
+        cx.clearRect(0, 0, c.width, c.height);
+        const fahrenheit = (celsius * 9/5) + 32;
+        cx.strokeStyle = '#e74c3c';
+        cx.lineWidth = 3;
+        cx.beginPath();
+        cx.moveTo(100, 40);
+        cx.lineTo(100, 140);
+        cx.stroke();
+        cx.beginPath();
+        cx.moveTo(400, 40);
+        cx.lineTo(400, 140);
+        cx.stroke();
+        const ratio = (celsius + 50) / 200;
+        if (ratio >= 0 && ratio <= 1) {
+            const height = 100 * ratio;
+            cx.fillStyle = '#e74c3c';
+            cx.fillRect(95, 140 - height, 10, height);
+            cx.fillRect(395, 140 - height, 10, height);
+        }
+        cx.fillStyle = '#fff';
+        cx.font = 'bold 14px Arial';
+        cx.textAlign = 'center';
+        cx.fillText('攝氏', 100, 170);
+        cx.fillText('華氏', 400, 170);
+        cx.fillText(celsius.toFixed(1) + '°C', 100, 195);
+        cx.fillText(fahrenheit.toFixed(1) + '°F', 400, 195);
+        label.textContent = celsius + '°C / ' + fahrenheit.toFixed(0) + '°F';
+    }
+
+    slider.addEventListener('input', e => draw(parseInt(e.target.value)));
+    draw(20);
+}
+
+let liquidCompareInited = false;
+function setupLiquidCompareCanvas() {
+    if (liquidCompareInited) return; liquidCompareInited = true;
+    const c = document.getElementById('liquidCompareCanvas'); if (!c) return;
+    const cx = c.getContext('2d');
+    const slider = document.getElementById('liquidTempSlider');
+    const label = document.getElementById('liquidTempLabel');
+
+    function draw(temp) {
+        cx.clearRect(0, 0, c.width, c.height);
+        const ratio = temp / 100;
+        const h1 = 100 + ratio * 50;
+        cx.fillStyle = '#0000FF';
+        cx.fillRect(100, 200 - h1, 40, h1);
+        cx.strokeStyle = '#0000FF';
+        cx.lineWidth = 2;
+        cx.strokeRect(100, 50, 40, 150);
+        cx.fillText('水', 120, 220);
+        const h2 = 100 + ratio * 80;
+        cx.fillStyle = '#FF6B4A';
+        cx.fillRect(250, 200 - h2, 40, h2);
+        cx.strokeStyle = '#FF6B4A';
+        cx.lineWidth = 2;
+        cx.strokeRect(250, 50, 40, 150);
+        cx.fillText('酒精', 270, 220);
+        const h3 = 100 + ratio * 100;
+        cx.fillStyle = '#FFD700';
+        cx.fillRect(400, 200 - h3, 40, h3);
+        cx.strokeStyle = '#FFD700';
+        cx.lineWidth = 2;
+        cx.strokeRect(400, 50, 40, 150);
+        cx.fillText('油', 420, 220);
+        label.textContent = temp + '°C';
+    }
+
+    slider.addEventListener('input', e => draw(parseInt(e.target.value)));
+    draw(25);
+}
+
+let conductionInited = false;
+function setupConductionCanvas() {
+    if (conductionInited) return; conductionInited = true;
+    const c = document.getElementById('conductionCanvas'); if (!c) return;
+    const cx = c.getContext('2d');
+    cx.fillStyle = '#FF6B4A';
+    cx.fillRect(50, 100, 80, 80);
+    cx.fillStyle = '#fff';
+    cx.font = 'bold 14px Arial';
+    cx.textAlign = 'center';
+    cx.fillText('熱', 90, 145);
+    cx.fillStyle = '#00bcd4';
+    cx.fillRect(670, 100, 80, 80);
+    cx.fillStyle = '#fff';
+    cx.fillText('冷', 710, 145);
+    for (let i = 0; i < 5; i++) {
+        const x = 200 + i * 80;
+        cx.strokeStyle = 'rgba(255, 107, 74, 0.5)';
+        cx.lineWidth = 3;
+        cx.beginPath();
+        cx.moveTo(x, 140);
+        cx.lineTo(x + 40, 140);
+        cx.stroke();
+        cx.beginPath();
+        cx.moveTo(x + 40, 140);
+        cx.lineTo(x + 35, 135);
+        cx.lineTo(x + 35, 145);
+        cx.closePath();
+        ctx.fill();
+    }
+}
+
+let bodyTempInited = false;
+function setupBodyTempCanvas() {
+    if (bodyTempInited) return; bodyTempInited = true;
+    const c = document.getElementById('bodyTempCanvas'); if (!c) return;
+    const cx = c.getContext('2d');
+    cx.strokeStyle = '#e74c3c';
+    cx.lineWidth = 3;
+    cx.beginPath();
+    cx.moveTo(150, 50);
+    cx.lineTo(150, 200);
+    cx.stroke();
+    cx.fillStyle = 'rgba(0, 188, 212, 0.2)';
+    cx.fillRect(160, 150, 100, 30);
+    cx.fillStyle = 'rgba(255, 215, 0, 0.2)';
+    cx.fillRect(160, 110, 100, 40);
+    cx.fillStyle = 'rgba(255, 107, 74, 0.2)';
+    cx.fillRect(160, 50, 100, 60);
+    cx.fillStyle = '#00bcd4';
+    cx.font = '12px Arial';
+    cx.textAlign = 'left';
+    cx.fillText('低溫 <36°C', 270, 170);
+    cx.fillStyle = '#FFD700';
+    cx.fillText('正常 36-38°C', 270, 140);
+    cx.fillStyle = '#FF6B4A';
+    cx.fillText('發燒 >38°C', 270, 80);
+    const ratio = (37 + 50) / 200;
+    const liquidHeight = 150 * ratio;
+    cx.fillStyle = '#e74c3c';
+    cx.fillRect(145, 200 - liquidHeight, 10, liquidHeight);
+    cx.fillStyle = '#e74c3c';
+    cx.beginPath();
+    cx.arc(150, 215, 12, 0, Math.PI*2);
+    cx.fill();
+}
+
+function checkAnswer(element, isCorrect) {
+    if (element.classList.contains('answered')) return;
+    element.classList.add('answered');
+    if (isCorrect) {
+        element.classList.add('correct');
+        element.style.background = 'rgba(76, 175, 80, 0.3)';
+        element.style.borderColor = '#4CAF50';
+        element.innerHTML = '✓ 正確！' + element.innerHTML;
+        addStar();
+    } else {
+        element.classList.add('incorrect');
+        element.style.background = 'rgba(244, 67, 54, 0.3)';
+        element.style.borderColor = '#F44336';
+        element.innerHTML = '✗ 再想想...' + element.innerHTML;
+    }
+}
+
+function addStar() {
+    const counter = document.querySelector('.star-count');
+    if (counter) {
+        counter.textContent = parseInt(counter.textContent) + 1;
+    }
+}
+
+function resetQuiz(buttonElement) {
+    const container = buttonElement.closest('.quiz-container') || buttonElement.parentElement;
+    const cards = container.querySelectorAll('.quiz-card');
+    cards.forEach(card => {
+        card.classList.remove('answered', 'correct', 'incorrect');
+        card.style.background = 'linear-gradient(135deg, rgba(231, 76, 60, 0.2), rgba(231, 76, 60, 0.15))';
+        card.style.borderColor = '#e74c3c';
+        card.innerHTML = card.getAttribute('data-text');
+    });
+}
+
+
+function buildSlides() {
+    const container = document.getElementById('slideContainer');
+    const templates = document.querySelectorAll('.slide-tpl');
+    templates.forEach(tpl => {
+        const slide = document.createElement('div');
+        slide.className = 'slide';
+        slide.innerHTML = tpl.innerHTML;
+        container.appendChild(slide);
+    });
+
+    const dotsContainer = document.getElementById('slideDots');
+    for (let i = 0; i < state.totalSlides; i++) {
+        const dot = document.createElement('div');
+        dot.className = 'dot';
+        dot.addEventListener('click', () => goToSlide(i));
+        dotsContainer.appendChild(dot);
+    }
+
+    goToSlide(0);
+}
+
+document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight') nextSlide();
+    if (e.key === 'ArrowLeft') prevSlide();
+    if (e.key === 't' || e.key === 'T') {
+        state.teacherMode = !state.teacherMode;
+        const tp = document.getElementById('teacherPanel');
+        if (tp) tp.classList.toggle('visible');
+    }
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+    buildSlides();
+    const startBtn = document.getElementById('startBtn');
+    if (startBtn) startBtn.addEventListener('click', () => nextSlide());
+});
+</script>
+
+</body>
+</html>

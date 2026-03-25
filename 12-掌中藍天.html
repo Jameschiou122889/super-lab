@@ -1,0 +1,1233 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>掌中藍天 - 互動教學簡報</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body { width: 100%; height: 100%; font-family: 'Arial', 'Microsoft YaHei', sans-serif; background: #0a0a2e; color: #fff; overflow: hidden; user-select: none; }
+        body { position: relative; }
+        #particleCanvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 50; }
+        #starfieldCanvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+        #slideContainer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; perspective: 1000px; }
+        .slide { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; opacity: 0; transform: translateX(100%); transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55); z-index: 1; background: transparent; }
+        .slide.active { opacity: 1; transform: translateX(0); z-index: 10; }
+        .slide.prev { opacity: 0; transform: translateX(-100%); z-index: 1; }
+        .slide-content { width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; position: relative; z-index: 2; padding: 40px; padding-bottom: 70px; overflow-y: auto; }
+        .slide-title { font-size: 64px; font-weight: bold; margin-bottom: 30px; text-align: center; color: #00bcd4; text-shadow: 0 0 20px rgba(0, 188, 212, 0.5); letter-spacing: 4px; animation: titleGlow 2s ease-in-out infinite; }
+        @keyframes titleGlow { 0%, 100% { text-shadow: 0 0 20px rgba(0, 188, 212, 0.5); } 50% { text-shadow: 0 0 40px rgba(0, 188, 212, 0.8); } }
+        .btn { padding: 15px 40px; font-size: 24px; background: #00bcd4; color: white; border: none; border-radius: 50px; cursor: pointer; margin: 10px; font-weight: bold; box-shadow: 0 4px 15px rgba(0, 188, 212, 0.4); transition: all 0.3s ease; letter-spacing: 2px; }
+        .btn:hover { transform: scale(1.1); box-shadow: 0 6px 20px rgba(0, 188, 212, 0.6); }
+        .btn:active { transform: scale(0.95); }
+        .btn:disabled { opacity: 0.5; pointer-events: none; }
+        #slideDots { display: flex; gap: 6px; }
+        .dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(0, 188, 212, 0.3); cursor: pointer; transition: all 0.3s ease; }
+        .dot.active { background: #00bcd4; box-shadow: 0 0 10px rgba(0, 188, 212, 0.8); transform: scale(1.3); }
+        #starCounter { position: fixed; top: 20px; right: 20px; font-size: 28px; background: rgba(0, 188, 212, 0.1); padding: 10px 20px; border-radius: 20px; border: 2px solid #00bcd4; z-index: 100; display: flex; align-items: center; gap: 10px; }
+        .star-count { font-weight: bold; color: #00bcd4; }
+        #teacherPanel { position: fixed; top: 0; left: 0; width: 100%; background: rgba(0, 0, 0, 0.9); color: #fff; padding: 30px; transform: translateY(-100%); transition: transform 0.3s ease; z-index: 200; max-height: 40%; overflow-y: auto; border-bottom: 3px solid #00bcd4; }
+        #teacherPanel.visible { transform: translateY(0); }
+        .teacher-title { font-size: 28px; color: #00bcd4; margin-bottom: 15px; font-weight: bold; }
+        .teacher-content { font-size: 18px; line-height: 1.6; color: #e0e0e0; }
+        .quiz-container { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; width: 100%; max-width: 900px; padding: 20px; }
+        .quiz-card { background: linear-gradient(135deg, rgba(0, 188, 212, 0.2), rgba(0, 188, 212, 0.15)); border: 3px solid #00bcd4; border-radius: 20px; padding: 25px; text-align: center; cursor: pointer; transition: all 0.3s ease; font-size: 28px; font-weight: bold; min-height: 130px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 10px; }
+        .quiz-card:hover { transform: scale(1.05); box-shadow: 0 0 20px rgba(0, 188, 212, 0.8); border-color: #00bcd4; }
+        .quiz-card.disabled { opacity: 0.5; pointer-events: none; }
+        .quiz-emoji { font-size: 50px; }
+        .badge { width: 80px; height: 80px; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 40px; background: rgba(0, 188, 212, 0.1); border: 3px solid rgba(0, 188, 212, 0.3); margin: 10px; cursor: pointer; transition: all 0.3s ease; }
+        .badge.locked { opacity: 0.4; filter: grayscale(1); }
+        .badge.unlocked { background: rgba(0, 188, 212, 0.3); border-color: #00bcd4; box-shadow: 0 0 20px rgba(0, 188, 212, 0.5); animation: badgePulse 1s ease-in-out infinite; }
+        @keyframes badgePulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+        .scene-canvas { background: transparent; border: none; max-width: 100%; }
+        .video-container { width: 90%; max-width: 800px; aspect-ratio: 16 / 9; border-radius: 20px; overflow: hidden; border: 3px solid #00bcd4; box-shadow: 0 0 30px rgba(0, 188, 212, 0.3); margin: 20px 0; }
+        .video-container iframe { width: 100%; height: 100%; }
+        input[type="range"] { width: 100%; height: 10px; border-radius: 5px; background: linear-gradient(to right, #00bcd4, #00acc1); outline: none; -webkit-appearance: none; appearance: none; cursor: pointer; max-width: 400px; }
+        input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 30px; height: 30px; border-radius: 50%; background: #00bcd4; cursor: pointer; box-shadow: 0 0 10px rgba(0, 188, 212, 0.8); }
+        @media (max-width: 768px) {
+            .slide-title { font-size: 42px; }
+            .btn { padding: 12px 30px; font-size: 18px; }
+            .quiz-container { grid-template-columns: 1fr; }
+            .quiz-card { min-height: 100px; font-size: 22px; }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="starfieldCanvas"></canvas>
+    <canvas id="particleCanvas"></canvas>
+    <div id="slideContainer"></div>
+    <div id="starCounter"><span>⭐</span><span class="star-count">0</span></div>
+    <div id="navBar" style="position:fixed;bottom:0;left:0;right:0;height:50px;background:rgba(0,0,0,0.7);display:flex;align-items:center;justify-content:space-between;padding:0 20px;z-index:200;backdrop-filter:blur(5px);border-top:1px solid rgba(0,188,212,0.2);">
+        <div style="display:flex;align-items:center;gap:15px;">
+            <button onclick="prevSlide()" style="background:none;border:1px solid rgba(0,188,212,0.4);color:#00bcd4;padding:5px 15px;border-radius:8px;cursor:pointer;font-size:16px;">← 上一頁</button>
+            <span id="pageIndicator" style="color:#00bcd4;font-size:16px;min-width:80px;text-align:center;">1 / 29</span>
+            <button onclick="nextSlide()" style="background:none;border:1px solid rgba(0,188,212,0.4);color:#00bcd4;padding:5px 15px;border-radius:8px;cursor:pointer;font-size:16px;">下一頁 →</button>
+        </div>
+        <div id="slideDots" style="position:static;transform:none;display:flex;gap:6px;"></div>
+        <div style="display:flex;align-items:center;gap:10px;color:rgba(255,255,255,0.5);font-size:13px;">
+            <span style="background:rgba(0,188,212,0.2);padding:2px 8px;border-radius:4px;color:#00bcd4;">T</span> 教師模式
+            <span style="margin-left:5px;background:rgba(0,188,212,0.2);padding:2px 8px;border-radius:4px;color:#00bcd4;">← →</span> 翻頁
+        </div>
+    </div>
+    <div id="teacherPanel">
+        <div class="teacher-title">👨‍🏫 教師備註</div>
+        <div class="teacher-content" id="teacherContent"></div>
+    </div>
+
+<div id="slideTemplates" style="display:none;">
+
+<!-- Slide 1: 封面 -->
+<div class="slide-tpl" data-slide="1">
+<div class="slide-content">
+    <div style="font-size:150px;margin-bottom:30px;">🌤️</div>
+    <div class="slide-title" style="animation:none;">掌中藍天</div>
+    <div style="font-size:22px;color:rgba(255,255,255,0.6);margin-bottom:30px;">大氣偵探探險隊</div>
+    <button class="btn" id="startBtn">開始冒險 ▶</button>
+</div>
+</div>
+
+<!-- Slide 2: 課程規則 -->
+<div class="slide-tpl" data-slide="2">
+<div class="slide-content">
+    <div class="slide-title">今天的任務</div>
+    <div style="font-size:22px;text-align:center;max-width:700px;margin:30px;line-height:1.8;">
+        🔍 發現天空顏色的秘密<br>🎨 動手做出掌中藍天<br>👨‍🔬 成為大氣科學家<br><br>⚠️ 安全提醒：小心熱水，不要喝液體，保持桌面乾燥
+    </div>
+    <div style="display:flex;gap:20px;justify-content:center;margin-top:30px;">
+        <div class="badge locked" data-achievement="a1">🔬</div>
+        <div class="badge locked" data-achievement="a2">🌈</div>
+        <div class="badge locked" data-achievement="a3">💧</div>
+        <div class="badge locked" data-achievement="a4">🌅</div>
+        <div class="badge locked" data-achievement="a5">👨‍🔬</div>
+    </div>
+</div>
+</div>
+
+<!-- Slide 3: 為什麼天空是藍色? -->
+<div class="slide-tpl" data-slide="3">
+<div class="slide-content">
+    <div class="slide-title">天空為什麼是藍色？</div>
+    <div style="font-size:20px;text-align:center;max-width:750px;line-height:2;">
+        • 太陽光看起來是白色的，其實包含了所有顏色的光<br>
+        • 空氣分子才是上色高手！<br>
+        • 同一片天空，在不同地方看顏色卻不同<br><br>
+        <span style="color:#00bcd4;font-weight:bold;">你準備好解開這個謎題了嗎？</span>
+    </div>
+    <button class="btn" onclick="nextSlide()" style="margin-top:30px;">繼續 ▶</button>
+</div>
+</div>
+
+
+<!-- Slide 3.5: 天空顏色測驗 -->
+<div class="slide-tpl" data-slide="3.5">
+<div class="slide-content">
+    <div class="slide-title">🧠 天空顏色測驗</div>
+    <div style="font-size:20px;text-align:center;max-width:700px;margin:30px;">
+        白光經過空氣散射後，為什麼我們會看到藍色的天空？
+    </div>
+    <div class="quiz-container">
+        <div class="quiz-card" data-text="因為太陽光本身是藍色的" onclick="checkAnswer(this, false)">因為太陽光本身是藍色的</div>
+        <div class="quiz-card" data-text="因為藍光波長短，散射最強" onclick="checkAnswer(this, true)">因為藍光波長短，散射最強</div>
+        <div class="quiz-card" data-text="因為天空被藍色的海水反射" onclick="checkAnswer(this, false)">因為天空被藍色的海水反射</div>
+        <div class="quiz-card" data-text="因為地球的大氣層是藍色" onclick="checkAnswer(this, false)">因為地球的大氣層是藍色</div>
+    </div>
+    <button class="btn" onclick="nextSlide()" style="margin-top:20px;">下一題 ▶</button>
+</div>
+</div>
+
+
+<!-- Slide 4: 光的組成 -->
+<div class="slide-tpl" data-slide="4">
+<div class="slide-content">
+    <div class="slide-title">白光 = 所有顏色</div>
+    <div style="font-size:20px;text-align:center;max-width:700px;line-height:2;margin-bottom:20px;">
+        白色光線 = 所有顏色光線的混合<br>
+        <span style="color:#FF0000;">●</span> 紅 <span style="color:#FFA500;">●</span> 橙 <span style="color:#FFFF00;">●</span> 黃 <span style="color:#00FF00;">●</span> 綠 <span style="color:#0000FF;">●</span> 藍 <span style="color:#4B0082;">●</span> 靛 <span style="color:#9400D3;">●</span> 紫<br><br>
+        <span style="color:#00bcd4;">每種顏色的光有不同的波長</span><br>
+        <span style="color:#00bcd4;">波長決定了光線散射的強弱！</span>
+    </div>
+    <canvas id="spectrumCanvas" width="800" height="150" class="scene-canvas" style="margin:20px;"></canvas>
+</div>
+</div>
+
+<!-- Slide 5: 瑞利散射 -->
+<div class="slide-tpl" data-slide="5">
+<div class="slide-content">
+    <div class="slide-title">散射現象</div>
+    <div style="font-size:20px;text-align:center;max-width:700px;line-height:2;margin-bottom:20px;">
+        光線遇到小分子<br>
+        ↓<br>
+        四面八方亂跑<br>
+        ↓<br>
+        形成不同的顏色<br><br>
+        <span style="color:#00bcd4;font-weight:bold;">波長短的光（藍光）散射最強！</span>
+    </div>
+    <canvas id="scatteringCanvas" width="800" height="250" class="scene-canvas" style="margin:15px;"></canvas>
+</div>
+</div>
+
+
+<!-- Slide 5.5: 散射原理測驗 -->
+<div class="slide-tpl" data-slide="5.5">
+<div class="slide-content">
+    <div class="slide-title">🧠 散射原理測驗</div>
+    <div style="font-size:20px;text-align:center;max-width:700px;margin:30px;">
+        在瑞利散射中，哪種光線最容易被散射？
+    </div>
+    <div class="quiz-container">
+        <div class="quiz-card" data-text="紅光（波長長）" onclick="checkAnswer(this, false)">紅光（波長長）</div>
+        <div class="quiz-card" data-text="紫光（波長短）" onclick="checkAnswer(this, true)">紫光（波長短）</div>
+        <div class="quiz-card" data-text="綠光（波長中等）" onclick="checkAnswer(this, false)">綠光（波長中等）</div>
+        <div class="quiz-card" data-text="所有光線散射強度都一樣" onclick="checkAnswer(this, false)">所有光線散射強度都一樣</div>
+    </div>
+    <button class="btn" onclick="nextSlide()" style="margin-top:20px;">下一題 ▶</button>
+</div>
+</div>
+
+
+<!-- Slide 6: 為什麼天空藍色 -->
+<div class="slide-tpl" data-slide="6">
+<div class="slide-content">
+    <div class="slide-title">天空的秘密</div>
+    <div style="font-size:20px;text-align:center;max-width:700px;line-height:2;">
+        空氣中有氮氣和氧氣分子<br>
+        ↓<br>
+        藍光波短，容易被散射<br>
+        ↓<br>
+        藍光從四面八方投來<br>
+        ↓<br>
+        <span style="color:#00bcd4;font-weight:bold;font-size:28px;">我們看到藍色的天空！</span>
+    </div>
+</div>
+</div>
+
+<!-- Slide 7: 日出日落為什麼紅色 -->
+<div class="slide-tpl" data-slide="7">
+<div class="slide-content">
+    <div class="slide-title">日出日落的紅色</div>
+    <div style="font-size:20px;text-align:center;max-width:700px;line-height:2;">
+        太陽光要穿過更厚的大氣層<br>
+        ↓<br>
+        藍光都被散射掉了<br>
+        ↓<br>
+        只剩紅光和橙光到達我們眼睛<br>
+        ↓<br>
+        <span style="color:#FF6B4A;font-weight:bold;font-size:28px;">我們看到紅色日落！</span>
+    </div>
+    <canvas id="sunsetCanvas" width="800" height="250" class="scene-canvas" style="margin:20px;"></canvas>
+</div>
+</div>
+
+<!-- Slide 8: 豆漿的秘密 -->
+<div class="slide-tpl" data-slide="8">
+<div class="slide-content">
+    <div class="slide-title">豆漿為什麼是白色？</div>
+    <div style="font-size:20px;text-align:center;max-width:700px;line-height:2;">
+        豆漿中含有許多小顆粒<br>
+        ↓<br>
+        這些顆粒像空氣分子一樣<br>
+        ↓<br>
+        會把光線散射得到處都是<br>
+        ↓<br>
+        <span style="color:#00bcd4;font-weight:bold;font-size:28px;">所以看起來白白的</span>
+    </div>
+</div>
+</div>
+
+
+<!-- Slide 8.5: 豆漿散射測驗 -->
+<div class="slide-tpl" data-slide="8.5">
+<div class="slide-content">
+    <div class="slide-title">🧠 豆漿實驗預測</div>
+    <div style="font-size:20px;text-align:center;max-width:700px;margin:30px;">
+        我們向豆漿中加水稀釋，豆漿會如何變化？
+    </div>
+    <div class="quiz-container">
+        <div class="quiz-card" data-text="顏色會變深，越來越黑" onclick="checkAnswer(this, false)">顏色會變深，越來越黑</div>
+        <div class="quiz-card" data-text="顏色會變淡，從白色變藍色" onclick="checkAnswer(this, true)">顏色會變淡，從白色變藍色</div>
+        <div class="quiz-card" data-text="顏色不會變化" onclick="checkAnswer(this, false)">顏色不會變化</div>
+        <div class="quiz-card" data-text="會變成綠色" onclick="checkAnswer(this, false)">會變成綠色</div>
+    </div>
+    <button class="btn" onclick="nextSlide()" style="margin-top:20px;">下一題 ▶</button>
+</div>
+</div>
+
+
+<!-- Slide 9: 實驗概念 -->
+<div class="slide-tpl" data-slide="9">
+<div class="slide-content">
+    <div class="slide-title">今天的實驗計畫</div>
+    <div style="font-size:20px;text-align:center;max-width:700px;line-height:2;">
+        第1步：純豆漿（代表大氣微粒多）<br>
+        第2步：逐滴加水稀釋<br>
+        第3步：觀察顏色變化<br>
+        第4步：用手電筒照射<br>
+        第5步：記錄發現<br><br>
+        <span style="color:#00bcd4;font-weight:bold;">你會看到掌中藍天！</span>
+    <button class="btn" onclick="nextSlide()" style="margin-top:30px;">開始實驗 🔬</button>
+    </div>
+</div>
+</div>
+
+<!-- Slide 10: 預期結果 -->
+<div class="slide-tpl" data-slide="10">
+<div class="slide-content">
+    <div class="slide-title">你會看到...</div>
+    <div style="font-size:18px;text-align:center;max-width:700px;line-height:2.2;">
+        濃豆漿 → <span style="color:#FFFFFF;">●</span> 白色（微粒多，光散射強）<br>
+        稍稀釋 → <span style="color:#E8D5C4;">●</span> 乳白色（開始變透明）<br>
+        更稀釋 → <span style="color:#87CEEB;">●</span> 淡藍色（像天空！）<br>
+        最稀釋 → <span style="color:#E0FFFF;">●</span> 清透（微粒少，像清空氣）<br><br>
+        <span style="color:#00bcd4;font-weight:bold;">這就是天空顏色變化的秘密！</span>
+    <button class="btn" onclick="nextSlide()" style="margin-top:30px;">看看效果 👀</button>
+    </div>
+</div>
+</div>
+
+<!-- Slide 11: 材料介紹 -->
+<div class="slide-tpl" data-slide="11">
+<div class="slide-content">
+    <div class="slide-title">你需要的工具</div>
+    <div style="font-size:20px;text-align:center;max-width:700px;line-height:2.2;">
+        ✓ 透明寶特瓶<br>
+        ✓ 豆漿和清水<br>
+        ✓ 量筒測量<br>
+        ✓ 滴管加液體<br>
+        ✓ 手電筒照射<br>
+        ✓ 黑色紙張對比<br><br>
+        <span style="color:#00bcd4;font-weight:bold;">準備好了嗎？</span>
+    <button class="btn" onclick="nextSlide()" style="margin-top:30px;">準備好了 ✓</button>
+    </div>
+</div>
+</div>
+
+<!-- Slide 12: 操作步驟 -->
+<div class="slide-tpl" data-slide="12">
+<div class="slide-content">
+    <div class="slide-title">實驗操作步驟</div>
+    <div style="font-size:18px;text-align:center;max-width:700px;line-height:2.4;">
+        Step 1: 倒入50mL豆漿<br>
+        Step 2: 加入50mL清水，攪勻<br>
+        Step 3: 用手電筒從側面照射<br>
+        Step 4: 觀察顏色，記錄<br>
+        Step 5: 再加水稀釋，重複觀察<br><br>
+        <span style="color:#00bcd4;font-weight:bold;">記住每個濃度的顏色變化！</span>
+    <button class="btn" onclick="nextSlide()" style="margin-top:30px;">開始操作 🎯</button>
+    </div>
+</div>
+</div>
+
+<!-- Slide 13: 觀察重點 -->
+<div class="slide-tpl" data-slide="13">
+<div class="slide-content">
+    <div class="slide-title">認真觀察</div>
+    <div style="font-size:20px;text-align:center;max-width:700px;line-height:2.2;">
+        • 液體本身的顏色<br>
+        • 透光時看到的顏色<br>
+        • 不同角度看的顏色<br>
+        • 顏色深淺的變化規律<br><br>
+        <span style="color:#00bcd4;font-weight:bold;">提示：藍色出現在什麼時候？</span>
+    </div>
+</div>
+</div>
+
+<!-- Slide 14: 角度的影響 -->
+<div class="slide-tpl" data-slide="14">
+<div class="slide-content">
+    <div class="slide-content">
+        <div class="slide-title">為什麼角度重要？</div>
+        <div style="font-size:20px;text-align:center;max-width:700px;line-height:2.2;">
+            從上往下照 vs 從側面照<br>
+            ↓<br>
+            光線進入和散射的路徑不同<br>
+            ↓<br>
+            我們眼睛接收到的散射光不同<br>
+            ↓<br>
+            <span style="color:#00bcd4;font-weight:bold;">看起來的顏色就不同！</span><br><br>
+            這就是為什麼天空在日落時變紅！
+        </div>
+    </div>
+</div>
+</div>
+
+<!-- Slide 15: 現實應用 -->
+<div class="slide-tpl" data-slide="15">
+<div class="slide-content">
+    <div class="slide-title">現實世界的應用</div>
+    <div style="font-size:20px;text-align:center;max-width:700px;line-height:2.2;">
+        🌍 天空的藍色就是這樣來的<br>
+        🌅 日落的紅色也是這樣來的<br>
+        🏔️ 山遠處看起來藍藍的（大氣透視）<br>
+        🌊 大海為什麼看起來藍色<br>
+        🔵 月亮周圍的光暈<br><br>
+        <span style="color:#00bcd4;font-weight:bold;">整個世界都是散射！</span>
+    <button class="btn" onclick="nextSlide()" style="margin-top:30px;">了解更多 🌍</button>
+    </div>
+</div>
+</div>
+
+<!-- Slide 16: 科學家檔案 -->
+<div class="slide-tpl" data-slide="16">
+<div class="slide-content">
+    <div class="slide-title">瑞利爵士</div>
+    <div style="font-size:20px;text-align:center;max-width:700px;line-height:2.2;">
+        Lord Rayleigh (1842-1919)<br>
+        英國物理學家<br><br>
+        🔬 發現散射公式：I ∝ 1/λ⁴<br>
+        🌤️ 解釋了天空為什麼是藍色<br>
+        💎 發現了氬氣元素<br>
+        🏆 因為研究獲得諾貝爾物理學獎！<br><br>
+        <span style="color:#00bcd4;font-weight:bold;">他改變了我們對世界的理解</span>
+    <button class="btn" onclick="nextSlide()" style="margin-top:30px;">下一個故事 📖</button>
+    </div>
+</div>
+</div>
+
+<!-- Slide 17: 課堂總結 -->
+<div class="slide-tpl" data-slide="17">
+<div class="slide-content">
+    <div class="slide-title">今天你學到了</div>
+    <div style="font-size:20px;text-align:center;max-width:700px;line-height:2.2;">
+        ✓ 光線如何散射<br>
+        ✓ 波長與散射的關係<br>
+        ✓ 為什麼天空是藍色<br>
+        ✓ 為什麼日落是紅色<br><br>
+        <span style="color:#00bcd4;font-weight:bold;">思考題：</span><br>
+        月亮附近的天空為什麼是黑色的？
+    <button class="btn" onclick="nextSlide()" style="margin-top:30px;">挑戰自己 💪</button>
+    </div>
+</div>
+</div>
+
+<!-- Slide 18: 帶回家實驗 -->
+<div class="slide-tpl" data-slide="18">
+<div class="slide-content">
+    <div class="slide-title">帶回家挑戰</div>
+    <div style="font-size:20px;text-align:center;max-width:700px;line-height:2.2;">
+        🏠 已調配好的藍色液體<br>
+        🔦 在家重複實驗<br>
+        📸 拍照分享給家人<br>
+        🤔 問家人：為什麼天空是藍色？<br><br>
+        <span style="color:#00bcd4;font-weight:bold;">把科學帶回家！</span>
+    <button class="btn" onclick="nextSlide()" style="margin-top:30px;">出發吧 🚀</button>
+    </div>
+</div>
+</div>
+
+<!-- Slide 19: 進階挑戰 -->
+<div class="slide-tpl" data-slide="19">
+<div class="slide-content">
+    <div class="slide-content">
+        <div class="slide-title">想要挑戰更難？</div>
+        <div style="font-size:20px;text-align:center;max-width:700px;line-height:2.2;">
+            1. 用其他物質試試（牛奶、玉米粉水）<br>
+            2. 測量不同濃度時液體的透光率<br>
+            3. 研究溫度是否會影響散射效果<br>
+            4. 嘗試預測其他星球天空的顏色<br><br>
+            <span style="color:#00bcd4;font-weight:bold;">科學沒有極限！</span>
+        </div>
+    </div>
+    <button class="btn" onclick="nextSlide()" style="margin-top:30px;">繼續探險 🔭</button>
+    <div style="display:none;">
+        </div>
+    </div>
+</div>
+</div>
+
+<!-- Slide 20: 光譜實驗 -->
+<div class="slide-tpl" data-slide="20">
+<div class="slide-content">
+    <div class="slide-title">光譜分解實驗</div>
+    <div style="font-size:18px;text-align:center;max-width:700px;line-height:2;">
+        白光 → 棱鏡 → 彩虹<br>
+        移動滑塊改變棱鏡角度<br>
+    </div>
+    <canvas id="prismCanvas" width="800" height="250" class="scene-canvas" style="margin:20px;"></canvas>
+    <div style="display:flex;align-items:center;gap:20px;justify-content:center;">
+        <span style="font-size:18px;">棱鏡角度：</span>
+        <input type="range" id="prismAngle" min="10" max="60" value="30" style="width:250px;">
+        <span id="prismLabel" style="color:#00bcd4;font-weight:bold;">30°</span>
+    </div>
+</div>
+</div>
+
+<!-- Slide 21: 瑞利散射模擬 -->
+<div class="slide-tpl" data-slide="21">
+<div class="slide-content">
+    <div class="slide-title">瑞利散射模擬</div>
+    <div style="font-size:18px;text-align:center;max-width:700px;line-height:2;">
+        改變粒子大小，看散射強度變化<br>
+    </div>
+    <canvas id="rayleighCanvas" width="800" height="250" class="scene-canvas" style="margin:20px;"></canvas>
+    <div style="display:flex;align-items:center;gap:20px;justify-content:center;">
+        <span style="font-size:18px;">粒子大小：</span>
+        <input type="range" id="particleSize" min="1" max="20" value="5" style="width:250px;">
+        <span id="particleSizeLabel" style="color:#00bcd4;font-weight:bold;">5</span>
+    </div>
+</div>
+</div>
+
+<!-- Slide 22: 天空顏色模擬 -->
+<div class="slide-tpl" data-slide="22">
+<div class="slide-content">
+    <div class="slide-title">天空顏色模擬</div>
+    <div style="font-size:18px;text-align:center;max-width:700px;line-height:2;">
+        改變太陽角度，看天空顏色變化<br>
+    </div>
+    <canvas id="skyColorCanvas" width="800" height="250" class="scene-canvas" style="margin:20px;"></canvas>
+    <div style="display:flex;align-items:center;gap:20px;justify-content:center;">
+        <span style="font-size:18px;">太陽高度：</span>
+        <input type="range" id="sunAngle" min="5" max="90" value="45" style="width:250px;">
+        <span id="sunAngleLabel" style="color:#00bcd4;font-weight:bold;">45°</span>
+    </div>
+</div>
+</div>
+
+<!-- Slide 23: 牛奶散射實驗 -->
+<div class="slide-tpl" data-slide="23">
+<div class="slide-content">
+    <div class="slide-title">牛奶散射實驗</div>
+    <div style="font-size:18px;text-align:center;max-width:700px;line-height:2;">
+        手電筒通過牛奶水，顏色隨濃度改變<br>
+    </div>
+    <canvas id="milkCanvas" width="800" height="250" class="scene-canvas" style="margin:20px;"></canvas>
+    <div style="display:flex;align-items:center;gap:20px;justify-content:center;">
+        <span style="font-size:18px;">濃度：</span>
+        <input type="range" id="milkConcentration" min="0" max="100" value="50" style="width:250px;">
+        <span id="milkConLabel" style="color:#00bcd4;font-weight:bold;">50%</span>
+    </div>
+</div>
+</div>
+
+<!-- Slide 24: 波長比較 -->
+<div class="slide-tpl" data-slide="24">
+<div class="slide-content">
+    <div class="slide-title">波長比較</div>
+    <div style="font-size:18px;text-align:center;max-width:700px;margin:20px;">
+        不同顏色的光波長值
+    </div>
+    <canvas id="wavelengthCanvas" width="800" height="200" class="scene-canvas" style="margin:20px;"></canvas>
+    <div style="font-size:18px;text-align:center;line-height:2;">
+        紅光：700nm | 綠光：550nm | 藍光：450nm | 紫光：380nm<br>
+        <span style="color:#00bcd4;font-weight:bold;">波長越短散射越強！</span>
+    </div>
+</div>
+</div>
+
+<!-- Slide 25: 色溫計 -->
+<div class="slide-tpl" data-slide="25">
+<div class="slide-content">
+    <div class="slide-title">色溫計互動</div>
+    <div style="font-size:18px;text-align:center;max-width:700px;line-height:2;">
+        改變滑塊看色溫從冷到暖的變化<br>
+    </div>
+    <canvas id="colorTempCanvas" width="800" height="150" class="scene-canvas" style="margin:20px;"></canvas>
+    <div style="display:flex;align-items:center;gap:20px;justify-content:center;">
+        <span style="font-size:18px;">色溫：</span>
+        <input type="range" id="colorTemp" min="2000" max="10000" value="6000" style="width:300px;">
+        <span id="colorTempLabel" style="color:#00bcd4;font-weight:bold;">6000K</span>
+    </div>
+</div>
+</div>
+
+<!-- Slide 26: 日落模擬 -->
+<div class="slide-tpl" data-slide="26">
+<div class="slide-content">
+    <div class="slide-title">日落全過程</div>
+    <div style="font-size:18px;text-align:center;max-width:700px;line-height:2;">
+        太陽從東到西，看顏色如何變化<br>
+    </div>
+    <canvas id="sunsetFullCanvas" width="800" height="300" class="scene-canvas" style="margin:20px;"></canvas>
+    <div style="display:flex;align-items:center;gap:20px;justify-content:center;">
+        <span style="font-size:18px;">時間：</span>
+        <input type="range" id="sunsetTime" min="0" max="100" value="30" style="width:250px;">
+        <span id="sunsetTimeLabel" style="color:#00bcd4;font-weight:bold;">中午</span>
+    </div>
+</div>
+</div>
+
+<!-- Slide 27: 大氣層厚度 -->
+<div class="slide-tpl" data-slide="27">
+<div class="slide-content">
+    <div class="slide-title">大氣層厚度影響</div>
+    <div style="font-size:18px;text-align:center;max-width:700px;line-height:2;">
+        改變大氣層厚度，看光線散射變化<br>
+    </div>
+    <canvas id="atmosphereCanvas" width="800" height="250" class="scene-canvas" style="margin:20px;"></canvas>
+    <div style="display:flex;align-items:center;gap:20px;justify-content:center;">
+        <span style="font-size:18px;">厚度：</span>
+        <input type="range" id="atmosphereThickness" min="10" max="200" value="100" style="width:250px;">
+        <span id="atmosphereLabel" style="color:#00bcd4;font-weight:bold;">100km</span>
+    </div>
+</div>
+</div>
+
+<!-- Slide 28: 活動總結 -->
+<div class="slide-tpl" data-slide="28">
+<div class="slide-content">
+    <div class="slide-title">活動總結與反思</div>
+    <div style="font-size:20px;text-align:center;max-width:700px;line-height:2.2;">
+        🔍 你發現了什麼？<br>
+        📝 顏色變化的規律是什麼？<br>
+        💡 如何用這個原理解釋日落？<br>
+        🌍 其他星球的天空是什麼顏色？<br><br>
+        <span style="color:#00bcd4;font-weight:bold;">分享你的發現！</span>
+    </div>
+</div>
+</div>
+
+<!-- Slide 29: 課程結束 -->
+<div class="slide-tpl" data-slide="29">
+<div class="slide-content">
+    <div style="font-size:120px;margin-bottom:30px;">🌤️</div>
+    <div class="slide-title" style="animation:none;">謝謝你的冒險！</div>
+    <div style="font-size:22px;color:rgba(255,255,255,0.6);text-align:center;max-width:700px;margin:30px;line-height:2;">
+        現在你知道了掌中藍天的秘密<br>
+        下次看到美麗的藍天或紅日落<br>
+        你就會想起今天的實驗<br><br>
+        <span style="color:#00bcd4;font-weight:bold;">#掌中藍天 #大氣偵探 #光的散射</span>
+    </div>
+    <div id="finalStars" style="font-size:48px;color:#00bcd4;margin:20px;">⭐ 0</div>
+</div>
+</div>
+
+</div>
+
+<script>
+const state = {
+    currentSlide: 0,
+    totalSlides: 29,
+    stars: 0,
+    achievements: new Set(),
+    teamScores: {},
+    teacherMode: false,
+    quizDone: {},
+    examplesRevealed: new Set(),
+    historyRevealed: new Set()
+};
+
+const teacherNotes = {
+    1: "課堂開場。投影課程標題，營造神秘的氛圍。吸引學生注意力。問：你看過什麼顏色的天空？",
+    2: "設定課堂期望與安全規則。讓學生知道今天會學到什麼。示範安全操作。",
+    3: "用問題開場，激發孩子的探究欲望。展示不同天空顏色的照片。",
+    4: "用彩虹或光譜圖展示不同光的波長。強調顏色與波長的關係。",
+    5: "畫箭頭展示光線散射的過程。使用動畫效果更佳。強調「波長短的光散射最強」。",
+    6: "強調微粒大小與散射效果的關係。空氣分子散射藍光。",
+    7: "對比中午和傍晚的天空顏色。解釋為什麼太陽在地平線時光線要穿過更多大氣。",
+    8: "建立豆漿與大氣的類比。豆漿中的顆粒像空氣分子一樣散射光。",
+    9: "用步驟清單幫助學生理解實驗流程。預留時間給學生提問。",
+    10: "設定學生期待，預先告訴他們會發現什麼。讓他們有目標地觀察。",
+    11: "依次展示每個材料，說明用途。確保每位學生都理解工具的功能。",
+    12: "清楚列出每個步驟，邊講邊示範。回答學生的疑問。",
+    13: "引導學生進行細心的科學觀察。鼓勵他們記錄每個細節。",
+    14: "進階的光學概念。適合高年級學生深入思考。討論光線的路徑差異。",
+    15: "連結實驗與現實生活。增加學習意義。討論為什麼大海看起來是藍色的。",
+    16: "介紹瑞利爵士的故事。激發學生對科學的敬畏。",
+    17: "回顧主要概念，提出更深層的問題。鼓勵進一步思考。",
+    18: "鼓勵學生將學習延伸到家庭。準備好帶回家的液體樣本。",
+    19: "為高能力學生提供進階學習機會。時間不夠可以跳過。",
+    20: "光譜分解實驗。互動式學習。",
+    21: "瑞利散射模擬。改變粒子大小看效果。",
+    22: "天空顏色隨太陽角度變化。視覺化學習。",
+    23: "牛奶散射實驗。展示不同濃度的效果。",
+    24: "波長比較表。幫助學生理解數值。",
+    25: "色溫計互動。從冷到暖的視覺過度。",
+    26: "日落全過程動畫。展示整個色彩變化。",
+    27: "大氣層厚度的影響。模擬不同條件。",
+    28: "活動總結與反思。鼓勵學生分享發現。",
+    29: "溫暖的結束語。鼓勵對科學的持續興趣。"
+};
+
+class Particle {
+    constructor(x, y, vx, vy, life, type) {
+        this.x = x; this.y = y; this.vx = vx; this.vy = vy;
+        this.life = life; this.maxLife = life; this.type = type;
+        this.size = Math.random() * 4 + 2;
+    }
+    update() { this.x += this.vx; this.y += this.vy; this.vy += 0.2; this.life--; }
+    draw(ctx) {
+        const alpha = this.life / this.maxLife;
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = this.type === 'star' ? '#00bcd4' : this.type === 'fire' ? '#FF6B4A' : '#00d4d4';
+        ctx.beginPath(); ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
+    }
+}
+
+class ParticleSystem {
+    constructor() { this.particles = []; }
+    burst(x, y, count, type, speed) {
+        for (let i = 0; i < count; i++) {
+            const angle = (Math.PI * 2 * i) / count;
+            this.particles.push(new Particle(x, y, Math.cos(angle)*speed, Math.sin(angle)*speed, 60, type));
+        }
+    }
+    update() { this.particles = this.particles.filter(p => p.life > 0); this.particles.forEach(p => p.update()); }
+    draw(ctx) { this.particles.forEach(p => p.draw(ctx)); }
+    clear() { this.particles = []; }
+}
+
+const particleSystem = new ParticleSystem();
+
+const canvas = document.getElementById('particleCanvas');
+const ctx = canvas.getContext('2d');
+function resizeCanvas() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+resizeCanvas(); window.addEventListener('resize', resizeCanvas);
+
+const starfieldCanvas = document.getElementById('starfieldCanvas');
+const starCtx = starfieldCanvas.getContext('2d');
+const bgStars = [];
+function resizeStarfield() { starfieldCanvas.width = window.innerWidth; starfieldCanvas.height = window.innerHeight; }
+resizeStarfield(); window.addEventListener('resize', resizeStarfield);
+for (let i = 0; i < 200; i++) {
+    bgStars.push({ x: Math.random()*window.innerWidth, y: Math.random()*window.innerHeight, size: Math.random()*2.5+0.5, speed: Math.random()*0.3+0.05, brightness: Math.random(), twinkleSpeed: Math.random()*0.02+0.005 });
+}
+function drawStarfield() {
+    starCtx.clearRect(0, 0, starfieldCanvas.width, starfieldCanvas.height);
+    bgStars.forEach(s => {
+        s.brightness += s.twinkleSpeed;
+        if (s.brightness > 1 || s.brightness < 0.2) s.twinkleSpeed *= -1;
+        s.y += s.speed; if (s.y > starfieldCanvas.height) { s.y = 0; s.x = Math.random()*starfieldCanvas.width; }
+        starCtx.globalAlpha = s.brightness; starCtx.fillStyle = '#fff';
+        starCtx.beginPath(); starCtx.arc(s.x, s.y, s.size, 0, Math.PI*2); starCtx.fill();
+    });
+    starCtx.globalAlpha = 1;
+}
+
+function animate() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    drawStarfield(); particleSystem.update(); particleSystem.draw(ctx);
+    requestAnimationFrame(animate);
+}
+animate();
+
+function addStars(count) {
+    state.stars += count; updateStarCounter();
+    particleSystem.burst(window.innerWidth - 100, 50, count * 3, 'star', 3);
+}
+function updateStarCounter() { const c = document.querySelector('.star-count'); if (c) c.textContent = state.stars; }
+
+function unlockAchievement(id) {
+    if (!state.achievements.has(id)) {
+        state.achievements.add(id);
+        document.querySelectorAll(`[data-achievement="${id}"]`).forEach(b => { b.classList.remove('locked'); b.classList.add('unlocked'); });
+    }
+}
+
+function goToSlide(index) {
+    if (index < 0 || index >= state.totalSlides) return;
+    const slides = document.querySelectorAll('.slide');
+    const oldIndex = state.currentSlide;
+    const isAdj = Math.abs(index - oldIndex) === 1;
+    if (!isAdj) slides.forEach(s => s.style.transition = 'none');
+    slides.forEach((s, i) => { s.classList.remove('active', 'prev'); if (i < index) s.classList.add('prev'); });
+    state.currentSlide = index;
+    slides[index].classList.add('active');
+    if (!isAdj) { void slides[0].offsetWidth; slides.forEach(s => s.style.transition = ''); }
+    updateDots(); updateTeacherNotes();
+    const pi = document.getElementById('pageIndicator'); if (pi) pi.textContent = (index+1) + ' / ' + state.totalSlides;
+
+    if (index === 4) setupSpectrumCanvas();
+    if (index === 5) setupScatteringCanvas();
+    if (index === 7) setupSunsetCanvas();
+    if (index === 20) setupPrismCanvas();
+    if (index === 21) setupRayleighCanvas();
+    if (index === 22) setupSkyColorCanvas();
+    if (index === 23) setupMilkCanvas();
+    if (index === 24) setupWavelengthCanvas();
+    if (index === 25) setupColorTempCanvas();
+    if (index === 26) setupSunsetFullCanvas();
+    if (index === 27) setupAtmosphereCanvas();
+
+    const fs = document.getElementById('finalStars');
+    if (fs && slides[index].contains(fs)) {
+        fs.textContent = '⭐ ' + state.stars;
+        particleSystem.burst(window.innerWidth/2, window.innerHeight/3, 30, 'star', 5);
+    }
+}
+
+function updateDots() {
+    document.querySelectorAll('.dot').forEach((d,i) => d.classList.toggle('active', i===state.currentSlide));
+}
+function updateTeacherNotes() {
+    const n = teacherNotes[state.currentSlide+1];
+    const tc = document.getElementById('teacherContent');
+    if (n && tc) tc.textContent = n;
+}
+function nextSlide() { goToSlide(state.currentSlide + 1); }
+function prevSlide() { goToSlide(state.currentSlide - 1); }
+
+function checkQuiz(quizId, el, isCorrect) {
+    if (state.quizDone[quizId]) return;
+    const cards = el.parentElement.querySelectorAll('.quiz-card');
+    if (isCorrect) {
+        state.quizDone[quizId] = true;
+        cards.forEach(c => c.classList.add('disabled'));
+        el.style.background = 'linear-gradient(135deg, #00bcd4, #00acc1)';
+        el.style.borderColor = '#00bcd4';
+        particleSystem.burst(el.getBoundingClientRect().left+75, el.getBoundingClientRect().top+75, 30, 'star', 4);
+        addStars(1); unlockAchievement('a1');
+        setTimeout(() => nextSlide(), 800);
+    } else {
+        el.style.animation = 'shake 0.5s ease-in-out';
+        setTimeout(() => el.style.animation = '', 500);
+    }
+}
+
+let spectrumInited = false;
+function setupSpectrumCanvas() {
+    if (spectrumInited) return; spectrumInited = true;
+    const c = document.getElementById('spectrumCanvas'); if (!c) return;
+    const cx = c.getContext('2d');
+    const colors = ['#FF0000', '#FFA500', '#FFFF00', '#00FF00', '#0000FF', '#4B0082', '#9400D3'];
+    const labels = ['紅\n700nm', '橙\n620nm', '黃\n580nm', '綠\n550nm', '藍\n450nm', '靛\n420nm', '紫\n380nm'];
+    const width = c.width / 7;
+    colors.forEach((color, i) => {
+        cx.fillStyle = color;
+        cx.fillRect(i * width, 30, width, 80);
+        cx.fillStyle = '#fff';
+        cx.font = '12px Arial';
+        cx.textAlign = 'center';
+        cx.fillText(labels[i], i * width + width/2, 120);
+    });
+}
+
+let scatteringInited = false;
+function setupScatteringCanvas() {
+    if (scatteringInited) return; scatteringInited = true;
+    const c = document.getElementById('scatteringCanvas'); if (!c) return;
+    const cx = c.getContext('2d');
+    const centerX = 100, centerY = 125;
+    cx.strokeStyle = '#FFFF00';
+    cx.lineWidth = 3;
+    cx.beginPath(); cx.moveTo(0, 125); cx.lineTo(80, 125); cx.stroke();
+    cx.fillStyle = '#CCCCCC';
+    cx.beginPath(); cx.arc(centerX, centerY, 15, 0, Math.PI*2); cx.fill();
+    const blueCount = 8;
+    for (let i = 0; i < blueCount; i++) {
+        const angle = (Math.PI * 2 * i) / blueCount;
+        const dist = 80;
+        cx.strokeStyle = i % 2 === 0 ? '#0000FF' : '#7F7FFF';
+        cx.lineWidth = i % 2 === 0 ? 3 : 2;
+        cx.beginPath();
+        cx.moveTo(centerX, centerY);
+        cx.lineTo(centerX + Math.cos(angle)*dist, centerY + Math.sin(angle)*dist);
+        cx.stroke();
+    }
+}
+
+let sunsetInited = false;
+function setupSunsetCanvas() {
+    if (sunsetInited) return; sunsetInited = true;
+    const c = document.getElementById('sunsetCanvas'); if (!c) return;
+    const cx = c.getContext('2d');
+    const times = ['中午', '傍晚', '日落'];
+    const colors = [['#87CEEB', '#FFD700'], ['#FF9800', '#FFFFFF'], ['#FF6347', '#000000']];
+    const w = c.width / 3;
+    times.forEach((time, i) => {
+        cx.fillStyle = colors[i][0];
+        cx.fillRect(i*w, 0, w, c.height*0.6);
+        cx.fillStyle = '#333333';
+        cx.fillRect(i*w, c.height*0.6, w, c.height*0.4);
+        cx.fillStyle = colors[i][1];
+        cx.beginPath();
+        const sunY = c.height * (0.6 - 0.2 * i);
+        cx.arc(i*w + w/2, sunY, 30, 0, Math.PI*2);
+        cx.fill();
+        cx.fillStyle = '#fff';
+        cx.font = 'bold 16px Arial';
+        cx.textAlign = 'center';
+        cx.fillText(time, i*w + w/2, c.height - 10);
+    });
+}
+
+let prismInited = false;
+function setupPrismCanvas() {
+    if (prismInited) return; prismInited = true;
+    const c = document.getElementById('prismCanvas'); if (!c) return;
+    const cx = c.getContext('2d');
+    const sliderAngle = document.getElementById('prismAngle');
+    const label = document.getElementById('prismLabel');
+
+    function draw(angle) {
+        cx.clearRect(0, 0, c.width, c.height);
+        cx.strokeStyle = '#FFFF00';
+        cx.lineWidth = 4;
+        cx.beginPath(); cx.moveTo(50, 125); cx.lineTo(200, 125); cx.stroke();
+        const px = 250, py = 125;
+        const rad = (angle * Math.PI) / 180;
+        cx.fillStyle = 'rgba(200, 200, 255, 0.3)';
+        cx.strokeStyle = '#00bcd4';
+        cx.lineWidth = 2;
+        cx.beginPath();
+        cx.moveTo(px, py - 60);
+        cx.lineTo(px + 80 * Math.cos(rad), py + 80 * Math.sin(rad));
+        cx.lineTo(px + 80 * Math.cos(rad + Math.PI/3), py + 80 * Math.sin(rad + Math.PI/3));
+        cx.closePath();
+        cx.fill(); cx.stroke();
+        const colors = ['#FF0000', '#FFA500', '#FFFF00', '#00FF00', '#0000FF', '#4B0082', '#9400D3'];
+        colors.forEach((color, i) => {
+            const offset = (i - 3) * 12;
+            cx.strokeStyle = color;
+            cx.lineWidth = 3;
+            cx.beginPath();
+            const startX = px + 80 * Math.cos(rad);
+            const startY = py + 80 * Math.sin(rad) + offset;
+            cx.moveTo(startX, startY);
+            cx.lineTo(startX + 150, startY);
+            cx.stroke();
+        });
+        label.textContent = angle + '°';
+    }
+
+    sliderAngle.addEventListener('input', e => draw(parseInt(e.target.value)));
+    draw(30);
+}
+
+let rayleighInited = false;
+function setupRayleighCanvas() {
+    if (rayleighInited) return; rayleighInited = true;
+    const c = document.getElementById('rayleighCanvas'); if (!c) return;
+    const cx = c.getContext('2d');
+    const sizeSlider = document.getElementById('particleSize');
+    const sizeLabel = document.getElementById('particleSizeLabel');
+
+    function draw(size) {
+        cx.clearRect(0, 0, c.width, c.height);
+        cx.fillStyle = '#00bcd4';
+        cx.font = '16px Arial';
+        cx.textAlign = 'center';
+        cx.fillText('粒子越小，短波長光散射越強', c.width/2, 30);
+        const numParticles = 8;
+        for (let i = 0; i < numParticles; i++) {
+            const x = (i + 1) * (c.width / (numParticles + 1));
+            const y = 100;
+            cx.fillStyle = '#CCCCCC';
+            cx.beginPath(); cx.arc(x, y, size, 0, Math.PI*2); cx.fill();
+            const scatterStrength = Math.pow(10 / size, 4);
+            const rayCount = Math.max(3, Math.floor(scatterStrength / 2));
+            for (let j = 0; j < rayCount; j++) {
+                const angle = (Math.PI * 2 * j) / rayCount;
+                const dist = 40 * (scatterStrength / 100);
+                cx.strokeStyle = '#0000FF';
+                cx.globalAlpha = Math.min(1, scatterStrength / 100);
+                cx.lineWidth = 2;
+                cx.beginPath();
+                cx.moveTo(x, y);
+                cx.lineTo(x + Math.cos(angle)*dist, y + Math.sin(angle)*dist);
+                cx.stroke();
+            }
+        }
+        cx.globalAlpha = 1;
+        sizeLabel.textContent = size;
+    }
+
+    sizeSlider.addEventListener('input', e => draw(parseInt(e.target.value)));
+    draw(5);
+}
+
+let skyColorInited = false;
+function setupSkyColorCanvas() {
+    if (skyColorInited) return; skyColorInited = true;
+    const c = document.getElementById('skyColorCanvas'); if (!c) return;
+    const cx = c.getContext('2d');
+    const angleSlider = document.getElementById('sunAngle');
+    const angleLabel = document.getElementById('sunAngleLabel');
+
+    function draw(sunHeight) {
+        cx.clearRect(0, 0, c.width, c.height);
+        let r, g, b;
+        const ratio = sunHeight / 90;
+        if (ratio > 0.7) {
+            r = Math.floor(135 + (120 - 135) * (1 - ratio));
+            g = Math.floor(206 + (50 - 206) * (1 - ratio));
+            b = Math.floor(235 - (235 - 150) * (1 - ratio));
+        } else if (ratio > 0.3) {
+            r = Math.floor(255 * (1 - ratio) + 135 * ratio);
+            g = Math.floor(165 * (1 - ratio) + 100 * ratio);
+            b = Math.floor(0 * (1 - ratio) + 180 * ratio);
+        } else {
+            r = 255;
+            g = Math.floor(165 * ratio);
+            b = 0;
+        }
+        cx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+        cx.fillRect(0, 0, c.width, c.height * 0.7);
+        cx.fillStyle = '#333333';
+        cx.fillRect(0, c.height * 0.7, c.width, c.height * 0.3);
+        const sunX = (sunHeight / 90) * c.width;
+        const sunY = c.height * 0.7 - (sunHeight / 90) * c.height * 0.5;
+        cx.fillStyle = `rgb(${255}, ${Math.floor(200 * (1 - ratio))}, 0)`;
+        cx.beginPath(); cx.arc(sunX, sunY, 40, 0, Math.PI*2); cx.fill();
+        angleLabel.textContent = sunHeight + '°';
+    }
+
+    angleSlider.addEventListener('input', e => draw(parseInt(e.target.value)));
+    draw(45);
+}
+
+let milkInited = false;
+function setupMilkCanvas() {
+    if (milkInited) return; milkInited = true;
+    const c = document.getElementById('milkCanvas'); if (!c) return;
+    const cx = c.getContext('2d');
+    const conSlider = document.getElementById('milkConcentration');
+    const conLabel = document.getElementById('milkConLabel');
+
+    function draw(con) {
+        cx.clearRect(0, 0, c.width, c.height);
+        const ratio = con / 100;
+        const alpha = ratio;
+        cx.strokeStyle = '#00bcd4';
+        cx.lineWidth = 2;
+        cx.strokeRect(100, 50, 200, 200);
+        const r = Math.floor(255 * alpha);
+        const g = Math.floor(255 * (1 - alpha * 0.5));
+        const b = Math.floor(255 * (1 - alpha));
+        cx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha})`;
+        cx.fillRect(100, 50, 200, 200);
+        cx.strokeStyle = '#FFFF00';
+        cx.lineWidth = 3;
+        for (let i = 0; i < 3; i++) {
+            cx.beginPath();
+            cx.moveTo(50, 80 + i*40);
+            cx.lineTo(100, 100 + i*40);
+            cx.stroke();
+        }
+        cx.fillStyle = '#00bcd4';
+        cx.font = 'bold 18px Arial';
+        cx.textAlign = 'center';
+        cx.fillText('濃度: ' + con + '%', c.width/2, 280);
+        conLabel.textContent = con + '%';
+    }
+
+    conSlider.addEventListener('input', e => draw(parseInt(e.target.value)));
+    draw(50);
+}
+
+let wavelengthInited = false;
+function setupWavelengthCanvas() {
+    if (wavelengthInited) return; wavelengthInited = true;
+    const c = document.getElementById('wavelengthCanvas'); if (!c) return;
+    const cx = c.getContext('2d');
+    const colors = ['#FF0000', '#00FF00', '#0000FF', '#9400D3'];
+    const wavelengths = [700, 550, 450, 380];
+    const labels = ['紅光', '綠光', '藍光', '紫光'];
+    const w = c.width / 4;
+    colors.forEach((color, i) => {
+        cx.strokeStyle = color;
+        cx.lineWidth = 3;
+        cx.beginPath();
+        const waveLength = wavelengths[i] / 100;
+        for (let x = 0; x < w; x++) {
+            const y = 50 + Math.sin((x / waveLength) * Math.PI * 2) * 30;
+            if (x === 0) cx.moveTo(i*w + x, y);
+            else cx.lineTo(i*w + x, y);
+        }
+        cx.stroke();
+        cx.fillStyle = '#fff';
+        cx.font = '14px Arial';
+        cx.textAlign = 'center';
+        cx.fillText(labels[i] + '\n' + wavelengths[i] + 'nm', i*w + w/2, 120);
+    });
+}
+
+let colorTempInited = false;
+function setupColorTempCanvas() {
+    if (colorTempInited) return; colorTempInited = true;
+    const c = document.getElementById('colorTempCanvas'); if (!c) return;
+    const cx = c.getContext('2d');
+    const tempSlider = document.getElementById('colorTemp');
+    const tempLabel = document.getElementById('colorTempLabel');
+
+    function draw(temp) {
+        cx.clearRect(0, 0, c.width, c.height);
+        let r, g, b;
+        const ratio = (temp - 2000) / 8000;
+        if (ratio < 0.5) {
+            r = 255;
+            g = Math.floor(165 * (ratio * 2));
+            b = 0;
+        } else {
+            r = Math.floor(255 * (1 - (ratio - 0.5) * 2));
+            g = Math.floor(255 * (1 - (ratio - 0.5)));
+            b = 255;
+        }
+        cx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+        cx.fillRect(0, 20, c.width, 80);
+        cx.fillStyle = '#fff';
+        cx.font = 'bold 16px Arial';
+        cx.textAlign = 'left';
+        cx.fillText('冷 ←', 10, 130);
+        cx.textAlign = 'right';
+        cx.fillText('→ 暖', c.width - 10, 130);
+        cx.textAlign = 'center';
+        cx.fillText(temp + 'K', c.width/2, 130);
+        tempLabel.textContent = temp + 'K';
+    }
+
+    tempSlider.addEventListener('input', e => draw(parseInt(e.target.value)));
+    draw(6000);
+}
+
+let sunsetFullInited = false;
+function setupSunsetFullCanvas() {
+    if (sunsetFullInited) return; sunsetFullInited = true;
+    const c = document.getElementById('sunsetFullCanvas'); if (!c) return;
+    const cx = c.getContext('2d');
+    const timeSlider = document.getElementById('sunsetTime');
+    const timeLabel = document.getElementById('sunsetTimeLabel');
+
+    function draw(timePercent) {
+        cx.clearRect(0, 0, c.width, c.height);
+        const sunHeight = 90 - (timePercent / 100) * 90;
+        const ratio = sunHeight / 90;
+        let r, g, b;
+        if (ratio > 0.6) {
+            r = Math.floor(135 + 120 * (1 - ratio));
+            g = Math.floor(206 + (80 - 206) * (1 - ratio));
+            b = 235;
+        } else if (ratio > 0.1) {
+            r = Math.floor(255 * (1 - ratio) + 135 * ratio);
+            g = Math.floor(165 * (1 - ratio) + 100 * ratio);
+            b = Math.floor(0 * (1 - ratio) + 180 * ratio);
+        } else {
+            r = 255; g = 80; b = 0;
+        }
+        cx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+        cx.fillRect(0, 0, c.width, c.height * 0.7);
+        cx.fillStyle = '#1a1a2e';
+        cx.fillRect(0, c.height * 0.7, c.width, c.height * 0.3);
+        const sunX = (timePercent / 100) * c.width;
+        const sunY = c.height * 0.7 - (sunHeight / 90) * c.height * 0.5;
+        cx.fillStyle = `rgb(${255}, ${Math.floor(150 * ratio)}, 0)`;
+        cx.beginPath(); cx.arc(sunX, sunY, 50, 0, Math.PI*2); cx.fill();
+        cx.strokeStyle = `rgba(255, 200, 0, ${0.5 * ratio})`;
+        cx.lineWidth = 2;
+        for (let i = 0; i < 8; i++) {
+            const angle = (Math.PI * 2 * i) / 8;
+            cx.beginPath();
+            cx.moveTo(sunX, sunY);
+            cx.lineTo(sunX + Math.cos(angle) * 80, sunY + Math.sin(angle) * 80);
+            cx.stroke();
+        }
+        const times = ['早上 6:00', '上午 9:00', '中午 12:00', '下午 3:00', '傍晚 6:00'];
+        timeLabel.textContent = times[Math.floor((timePercent / 100) * (times.length - 1))];
+    }
+
+    timeSlider.addEventListener('input', e => draw(parseInt(e.target.value)));
+    draw(30);
+}
+
+let atmosphereInited = false;
+function setupAtmosphereCanvas() {
+    if (atmosphereInited) return; atmosphereInited = true;
+    const c = document.getElementById('atmosphereCanvas'); if (!c) return;
+    const cx = c.getContext('2d');
+    const thicknessSlider = document.getElementById('atmosphereThickness');
+    const thicknessLabel = document.getElementById('atmosphereLabel');
+
+    function draw(thickness) {
+        cx.clearRect(0, 0, c.width, c.height);
+        cx.fillStyle = '#FFD700';
+        cx.beginPath(); cx.arc(100, c.height/2, 30, 0, Math.PI*2); cx.fill();
+        const layers = Math.floor((thickness / 100) * 5) + 1;
+        for (let i = 0; i < layers; i++) {
+            const x = 150 + i * 80;
+            const opacity = 0.3 - (i / layers) * 0.2;
+            cx.fillStyle = `rgba(0, 188, 212, ${opacity})`;
+            cx.fillRect(x, 50, 60, c.height - 100);
+            cx.strokeStyle = `rgba(0, 188, 212, ${opacity * 0.5})`;
+            cx.lineWidth = 1;
+            cx.strokeRect(x, 50, 60, c.height - 100);
+        }
+        cx.strokeStyle = '#FFFF00';
+        cx.lineWidth = 2;
+        for (let i = 0; i < 3; i++) {
+            cx.beginPath();
+            cx.moveTo(130, 100 + i * 50);
+            cx.lineTo(150 + layers * 80 + 100, 100 + i * 50);
+            cx.stroke();
+        }
+        thicknessLabel.textContent = thickness + 'km';
+    }
+
+    thicknessSlider.addEventListener('input', e => draw(parseInt(e.target.value)));
+    draw(100);
+}
+
+function checkAnswer(element, isCorrect) {
+    if (element.classList.contains('answered')) return;
+    element.classList.add('answered');
+    if (isCorrect) {
+        element.style.background = 'rgba(76, 175, 80, 0.3)';
+        element.style.borderColor = '#4CAF50';
+        element.innerHTML = '✓ 正確！' + element.innerHTML;
+        addStar();
+    } else {
+        element.style.background = 'rgba(244, 67, 54, 0.3)';
+        element.style.borderColor = '#F44336';
+        element.innerHTML = '✗ 再想想...' + element.innerHTML;
+    }
+}
+
+function addStar() {
+    const counter = document.querySelector('.star-count');
+    if (counter) {
+        counter.textContent = parseInt(counter.textContent) + 1;
+    }
+}
+
+function resetQuiz(buttonElement) {
+    const container = buttonElement.parentElement;
+    const cards = container.querySelectorAll('.quiz-card');
+    cards.forEach(card => {
+        card.classList.remove('answered');
+        card.style.background = 'linear-gradient(135deg, rgba(0, 188, 212, 0.2), rgba(0, 188, 212, 0.15))';
+        card.style.borderColor = '#00bcd4';
+        card.innerHTML = card.getAttribute('data-text');
+    });
+}
+
+
+function buildSlides() {
+    const container = document.getElementById('slideContainer');
+    const templates = document.querySelectorAll('.slide-tpl');
+    templates.forEach(tpl => {
+        const slide = document.createElement('div');
+        slide.className = 'slide';
+        slide.innerHTML = tpl.innerHTML;
+        container.appendChild(slide);
+    });
+
+    const dotsContainer = document.getElementById('slideDots');
+    for (let i = 0; i < state.totalSlides; i++) {
+        const dot = document.createElement('div');
+        dot.className = 'dot';
+        dot.addEventListener('click', () => goToSlide(i));
+        dotsContainer.appendChild(dot);
+    }
+
+    goToSlide(0);
+}
+
+document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight') nextSlide();
+    if (e.key === 'ArrowLeft') prevSlide();
+    if (e.key === 't' || e.key === 'T') {
+        state.teacherMode = !state.teacherMode;
+        const tp = document.getElementById('teacherPanel');
+        if (tp) tp.classList.toggle('visible');
+    }
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+    buildSlides();
+    const startBtn = document.getElementById('startBtn');
+    if (startBtn) startBtn.addEventListener('click', () => nextSlide());
+});
+</script>
+
+</body>
+</html>

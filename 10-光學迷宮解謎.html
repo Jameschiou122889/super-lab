@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>光學迷宮解謎 - 互動教學簡報</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body { width: 100%; height: 100%; font-family: 'Arial', 'Microsoft YaHei', sans-serif; background: #0a0a2e; color: #fff; overflow: hidden; user-select: none; }
+        body { position: relative; }
+        #starfieldCanvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+        #slideContainer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; perspective: 1000px; }
+        .slide { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; opacity: 0; transform: translateX(100%); transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55); z-index: 1; background: transparent; }
+        .slide.active { opacity: 1; transform: translateX(0); z-index: 10; }
+        .slide.prev { opacity: 0; transform: translateX(-100%); z-index: 1; }
+        .slide-content { width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; position: relative; z-index: 2; padding: 40px; padding-bottom: 70px; overflow-y: auto; }
+        .slide-title { font-size: 64px; font-weight: bold; margin-bottom: 30px; text-align: center; color: #00bcd4; text-shadow: 0 0 20px rgba(0, 188, 212, 0.5); letter-spacing: 4px; animation: titleGlow 2s ease-in-out infinite; }
+        @keyframes titleGlow { 0%, 100% { text-shadow: 0 0 20px rgba(0, 188, 212, 0.5); } 50% { text-shadow: 0 0 40px rgba(0, 188, 212, 0.8); } }
+        .btn { padding: 15px 40px; font-size: 24px; background: #00bcd4; color: #0a0a2e; border: none; border-radius: 50px; cursor: pointer; margin: 10px; font-weight: bold; box-shadow: 0 4px 15px rgba(0, 188, 212, 0.4); transition: all 0.3s ease; letter-spacing: 2px; }
+        .btn:hover { transform: scale(1.1); box-shadow: 0 6px 20px rgba(0, 188, 212, 0.6); }
+        .btn:active { transform: scale(0.95); }
+        .quiz-container { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; width: 100%; max-width: 900px; padding: 20px; }
+        .quiz-card { background: linear-gradient(135deg, rgba(0, 188, 212, 0.2), rgba(77, 208, 225, 0.2)); border: 3px solid #00bcd4; border-radius: 20px; padding: 25px; text-align: center; cursor: pointer; transition: all 0.3s ease; font-size: 28px; font-weight: bold; min-height: 130px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 10px; }
+        .quiz-card:hover { transform: scale(1.05); box-shadow: 0 0 20px rgba(0, 188, 212, 0.8); border-color: #4dd0e1; }
+        .quiz-emoji { font-size: 50px; }
+        .badge { width: 80px; height: 80px; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 40px; background: rgba(0, 188, 212, 0.1); border: 3px solid rgba(0, 188, 212, 0.3); margin: 10px; cursor: pointer; transition: all 0.3s ease; }
+        .badge.locked { opacity: 0.4; filter: grayscale(1); }
+        .badge.unlocked { background: rgba(0, 188, 212, 0.3); border-color: #00bcd4; box-shadow: 0 0 20px rgba(0, 188, 212, 0.5); animation: badgePulse 1s ease-in-out infinite; }
+        @keyframes badgePulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+        #starCounter { position: fixed; top: 20px; right: 20px; font-size: 28px; background: rgba(0, 188, 212, 0.1); padding: 10px 20px; border-radius: 20px; border: 2px solid #00bcd4; z-index: 100; display: flex; align-items: center; gap: 10px; }
+        .star-count { font-weight: bold; color: #00bcd4; }
+        #teacherPanel { position: fixed; top: 0; left: 0; width: 100%; background: rgba(0, 0, 0, 0.9); color: #fff; padding: 30px; transform: translateY(-100%); transition: transform 0.3s ease; z-index: 200; max-height: 40%; overflow-y: auto; border-bottom: 3px solid #00bcd4; }
+        #teacherPanel.visible { transform: translateY(0); }
+        .teacher-title { font-size: 28px; color: #00bcd4; margin-bottom: 15px; font-weight: bold; }
+        .teacher-content { font-size: 18px; line-height: 1.6; color: #e0e0e0; }
+        #navBar { position:fixed;bottom:0;left:0;right:0;height:50px;background:rgba(0,0,0,0.7);display:flex;align-items:center;justify-content:space-between;padding:0 20px;z-index:200;backdrop-filter:blur(5px);border-top:1px solid rgba(0,188,212,0.2); }
+        .info-card { background: rgba(0,188,212,0.15); border: 2px solid rgba(0,188,212,0.3); border-radius: 20px; padding: 25px; text-align: center; transition: all 0.3s ease; cursor: pointer; }
+        .info-card:hover { transform: scale(1.05); border-color: #00bcd4; box-shadow: 0 0 15px rgba(0,188,212,0.3); }
+        .safety-row { display: flex; align-items: center; gap: 20px; margin: 10px 0; font-size: 22px; background: rgba(0, 188, 212, 0.1); padding: 18px; border-radius: 15px; border-left: 5px solid #00bcd4; max-width: 800px; }
+        .safety-icon { font-size: 40px; min-width: 50px; text-align: center; }
+        .progress-bar { width: 100%; height: 25px; background: rgba(255, 255, 255, 0.1); border-radius: 20px; overflow: hidden; margin: 20px 0; max-width: 500px; border: 2px solid #00bcd4; }
+        .progress-fill { height: 100%; background: linear-gradient(90deg, #00bcd4, #4dd0e1); width: 0%; transition: width 0.5s ease; display: flex; justify-content: center; align-items: center; font-weight: bold; color: #0a0a2e; }
+        .video-container { width: 90%; max-width: 800px; aspect-ratio: 16 / 9; border-radius: 20px; overflow: hidden; border: 3px solid #00bcd4; box-shadow: 0 0 30px rgba(0, 188, 212, 0.3); margin: 20px 0; }
+        .video-container iframe { width: 100%; height: 100%; }
+        input[type="range"] { width: 100%; height: 10px; border-radius: 5px; background: linear-gradient(to right, #00bcd4, #4dd0e1); outline: none; -webkit-appearance: none; appearance: none; cursor: pointer; max-width: 400px; }
+        input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 30px; height: 30px; border-radius: 50%; background: #4dd0e1; cursor: pointer; box-shadow: 0 0 10px rgba(0, 188, 212, 0.8); }
+        .drag-container { display: flex; gap: 30px; width: 100%; max-width: 1000px; padding: 20px; }
+        .drag-zone { flex: 1; background: rgba(0, 188, 212, 0.1); border: 3px dashed #00bcd4; border-radius: 20px; padding: 20px; min-height: 300px; display: flex; flex-direction: column; gap: 10px; }
+        .drag-zone.active { background: rgba(0, 188, 212, 0.3); border-color: #4dd0e1; }
+        .drag-card { background: #00bcd4; color: #0a0a2e; padding: 15px; border-radius: 15px; cursor: move; font-size: 18px; font-weight: bold; text-align: center; transition: all 0.2s ease; user-select: none; }
+        .drag-card:hover { transform: scale(1.05); box-shadow: 0 4px 15px rgba(0, 188, 212, 0.6); }
+        .zone-label { font-size: 20px; font-weight: bold; color: #00bcd4; text-align: center; margin-bottom: 10px; }
+        .scene-canvas { background: transparent; border: none; max-width: 100%; }
+        .hidden { display: none !important; }
+        @media (max-width: 768px) {
+            .slide-title { font-size: 42px; }
+            .btn { padding: 12px 30px; font-size: 18px; }
+            .quiz-container { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="starfieldCanvas"></canvas>
+    <div id="slideContainer"></div>
+    <div id="starCounter"><span>🔦</span><span class="star-count">0</span></div>
+    <div id="navBar">
+        <div style="display:flex;align-items:center;gap:15px;">
+            <button onclick="prevSlide()" style="background:none;border:1px solid rgba(0,188,212,0.4);color:#00bcd4;padding:5px 15px;border-radius:8px;cursor:pointer;font-size:16px;">← 上一頁</button>
+            <span id="pageIndicator" style="color:#00bcd4;font-size:16px;min-width:80px;text-align:center;">1 / 29</span>
+            <button onclick="nextSlide()" style="background:none;border:1px solid rgba(0,188,212,0.4);color:#00bcd4;padding:5px 15px;border-radius:8px;cursor:pointer;font-size:16px;">下一頁 →</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;color:rgba(255,255,255,0.5);font-size:13px;">
+            <span style="background:rgba(0,188,212,0.2);padding:2px 8px;border-radius:4px;color:#00bcd4;">T</span> 教師模式
+        </div>
+    </div>
+    <div id="teacherPanel">
+        <div class="teacher-title">👨‍🏫 教師備註</div>
+        <div class="teacher-content" id="teacherContent"></div>
+    </div>
+
+<div id="slideTemplates" style="display:none;">
+
+<!-- Slide 1: Cover -->
+<div class="slide-tpl" data-slide="1">
+<div class="slide-content">
+    <div style="font-size:100px;margin-bottom:20px;">🔦🪞</div>
+    <div class="slide-title" style="animation:none;">光學迷宮解謎</div>
+    <div style="font-size:22px;color:rgba(255,255,255,0.6);margin-bottom:30px;">用鏡子指揮光線！</div>
+    <button class="btn" id="startBtn">開始任務 ▶</button>
+</div>
+</div>
+
+<!-- Slide 2: Detective Mission -->
+<div class="slide-tpl" data-slide="2">
+<div class="slide-content">
+    <div class="slide-title">偵探使命</div>
+    <div style="font-size:26px;text-align:center;max-width:700px;margin:30px;line-height:1.8;color:rgba(255,255,255,0.8);">
+        用鏡子引導光線，穿越迷宮到達寶藏！<br>
+        完成5個偵探徽章，成為光學大師！
+    </div>
+    <div style="display:flex;gap:20px;justify-content:center;margin-top:30px;">
+        <div class="badge locked" data-achievement="a1">🔍</div>
+        <div class="badge locked" data-achievement="a2">💡</div>
+        <div class="badge locked" data-achievement="a3">🪞</div>
+        <div class="badge locked" data-achievement="a4">🎯</div>
+        <div class="badge locked" data-achievement="a5">🏆</div>
+    </div>
+</div>
+</div>
+
+<!-- Slide 3: Video - Light Reflection Principle -->
+<div class="slide-tpl" data-slide="3">
+<div class="slide-content">
+    <div class="slide-title">看看光反射原理！</div>
+    <div class="video-container">
+        <iframe src="https://www.youtube.com/embed/r7yPJLTQSQI" frameborder="0" allowfullscreen></iframe>
+    </div>
+    <button class="btn" onclick="nextSlide()">看完了！ ✓</button>
+</div>
+</div>
+
+<!-- Slide 4: Quiz - Light and Mirror -->
+<div class="slide-tpl" data-slide="4">
+<div class="slide-content">
+    <div class="slide-title">光碰到鏡子會？</div>
+    <div class="quiz-container" id="quiz1">
+        <div class="quiz-card" onclick="checkQuiz('quiz1',this,false)"><div class="quiz-emoji">💨</div><div>穿過</div></div>
+        <div class="quiz-card" onclick="checkQuiz('quiz1',this,true)"><div class="quiz-emoji">↩️</div><div>反彈</div></div>
+        <div class="quiz-card" onclick="checkQuiz('quiz1',this,false)"><div class="quiz-emoji">💤</div><div>消失</div></div>
+        <div class="quiz-card" onclick="checkQuiz('quiz1',this,false)"><div class="quiz-emoji">🎨</div><div>變色</div></div>
+    </div>
+</div>
+</div>
+
+<!-- Slide 5: Canvas - Angle of Incidence = Angle of Reflection -->
+<div class="slide-tpl" data-slide="5">
+<div class="slide-content">
+    <div class="slide-title">入射角 = 反射角</div>
+    <div style="font-size:20px;color:rgba(255,255,255,0.6);margin-bottom:10px;">調整入射光的角度，看反射角！</div>
+    <canvas id="reflectionCanvas" width="800" height="300" class="scene-canvas"></canvas>
+    <div style="display:flex;align-items:center;gap:20px;margin:15px;">
+        <span style="font-size:18px;">入射角：</span>
+        <input type="range" id="incidentAngleSlider" min="0" max="70" value="30" style="width:250px;">
+        <span id="angleLabel" style="color:#00bcd4;font-size:20px;font-weight:bold;">30°</span>
+    </div>
+    <button class="btn" onclick="nextSlide()">繼續 →</button>
+</div>
+</div>
+
+<!-- Slide 6: Canvas - Plane Mirror Imaging -->
+<div class="slide-tpl" data-slide="6">
+<div class="slide-content">
+    <div class="slide-title">平面鏡成像</div>
+    <div style="font-size:20px;color:rgba(255,255,255,0.6);margin-bottom:10px;">拖動物體，看鏡像如何移動！</div>
+    <canvas id="planeMirrorCanvas" width="800" height="350" class="scene-canvas"></canvas>
+    <div style="font-size:18px;color:#4dd0e1;margin-top:10px;">👆 點擊並拖動左邊的物體</div>
+    <button class="btn" onclick="nextSlide()">繼續 →</button>
+</div>
+</div>
+
+<!-- Slide 7: Canvas - Concave Mirror Focusing -->
+<div class="slide-tpl" data-slide="7">
+<div class="slide-content">
+    <div class="slide-title">凹面鏡聚焦</div>
+    <div style="font-size:20px;color:rgba(255,255,255,0.6);margin-bottom:10px;">凹面鏡能把光線聚集在一點！</div>
+    <canvas id="concaveMirrorCanvas" width="800" height="320" class="scene-canvas"></canvas>
+    <button class="btn" onclick="nextSlide()">繼續 →</button>
+</div>
+</div>
+
+<!-- Slide 8: Graph - Incident Angle vs Reflection Angle -->
+<div class="slide-tpl" data-slide="8">
+<div class="slide-content">
+    <div class="slide-title">入射角vs反射角圖</div>
+    <div style="font-size:20px;color:rgba(255,255,255,0.6);margin-bottom:15px;">反射定律的數學表現</div>
+    <canvas id="graphCanvas" width="700" height="300" class="scene-canvas"></canvas>
+    <button class="btn" onclick="nextSlide()">繼續 →</button>
+</div>
+</div>
+
+<!-- Slide 9: Canvas - Multi-Mirror Maze -->
+<div class="slide-tpl" data-slide="9">
+<div class="slide-content">
+    <div class="slide-title">多面鏡迷宮</div>
+    <div style="font-size:20px;color:rgba(255,255,255,0.6);margin-bottom:10px;">光線經過多面鏡的路徑追蹤！</div>
+    <canvas id="mazeCanvas" width="800" height="350" class="scene-canvas"></canvas>
+    <button class="btn" onclick="nextSlide()">繼續 →</button>
+</div>
+</div>
+
+<!-- Slide 10: Quiz - Reflection Law -->
+<div class="slide-tpl" data-slide="10">
+<div class="slide-content">
+    <div class="slide-title">鏡子反射遵循什麼定律？</div>
+    <div class="quiz-container" id="quiz2">
+        <div class="quiz-card" onclick="checkQuiz('quiz2',this,false)"><div class="quiz-emoji">🌈</div><div>馬呂斯定律</div></div>
+        <div class="quiz-card" onclick="checkQuiz('quiz2',this,true)"><div class="quiz-emoji">↩️</div><div>反射定律</div></div>
+        <div class="quiz-card" onclick="checkQuiz('quiz2',this,false)"><div class="quiz-emoji">🌊</div><div>布魯斯特角</div></div>
+        <div class="quiz-card" onclick="checkQuiz('quiz2',this,false)"><div class="quiz-emoji">💎</div><div>費馬原理</div></div>
+    </div>
+</div>
+</div>
+
+<!-- Slide 11: Safety Warnings -->
+<div class="slide-tpl" data-slide="11">
+<div class="slide-content">
+    <div class="slide-title">⚠️ 安全注意</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:15px;max-width:800px;width:100%;padding:10px 20px;">
+        <div class="safety-row" style="border-color:#ff4444;"><div class="safety-icon">❌</div><div style="font-size:20px;">不要用鏡子反射太陽光到眼睛</div></div>
+        <div class="safety-row" style="border-color:#ff4444;"><div class="safety-icon">❌</div><div style="font-size:20px;">避免被強光直接照射</div></div>
+        <div class="safety-row" style="border-color:#44ff44;"><div class="safety-icon">✅</div><div style="font-size:20px;">戴上護目鏡</div></div>
+        <div class="safety-row" style="border-color:#44ff44;grid-column:span 2;"><div class="safety-icon">✅</div><div style="font-size:20px;">有大人在旁邊監督</div></div>
+    </div>
+</div>
+</div>
+
+<!-- Slide 12: Materials List -->
+<div class="slide-tpl" data-slide="12">
+<div class="slide-content">
+    <div class="slide-title">📋 實驗材料</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;max-width:800px;width:100%;padding:20px;">
+        <div class="info-card"><div style="font-size:50px;margin-bottom:10px;">🪞</div><div style="font-size:20px;color:#00bcd4;">小鏡子</div></div>
+        <div class="info-card"><div style="font-size:50px;margin-bottom:10px;">🔦</div><div style="font-size:20px;color:#00bcd4;">手電筒</div></div>
+        <div class="info-card"><div style="font-size:50px;margin-bottom:10px;">📋</div><div style="font-size:20px;color:#00bcd4;">紙板</div></div>
+        <div class="info-card"><div style="font-size:50px;margin-bottom:10px;">📍</div><div style="font-size:20px;color:#00bcd4;">膠帶或膠水</div></div>
+    </div>
+    <button class="btn" onclick="nextSlide()">準備好了！ →</button>
+</div>
+</div>
+
+<!-- Slide 13: Making Steps 1 -->
+<div class="slide-tpl" data-slide="13">
+<div class="slide-content">
+    <div class="slide-title">製作步驟 1：設置迷宮底板</div>
+    <div style="font-size:80px;margin:20px;">📋</div>
+    <div style="font-size:22px;text-align:center;margin:15px;color:#4dd0e1;max-width:700px;">在紙板上畫出迷宮路線，標記起點和終點。</div>
+    <button class="btn" onclick="nextSlide()">完成 ✓</button>
+</div>
+</div>
+
+<!-- Slide 14: Making Steps 2 -->
+<div class="slide-tpl" data-slide="14">
+<div class="slide-content">
+    <div class="slide-title">製作步驟 2：放置鏡子</div>
+    <div style="font-size:80px;margin:20px;">🪞</div>
+    <div style="font-size:22px;text-align:center;margin:15px;color:#4dd0e1;max-width:700px;">沿著迷宮路線放置鏡子，用膠帶固定。</div>
+    <button class="btn" onclick="nextSlide()">完成 ✓</button>
+</div>
+</div>
+
+<!-- Slide 15: Making Steps 3 -->
+<div class="slide-tpl" data-slide="15">
+<div class="slide-content">
+    <div class="slide-title">製作步驟 3：引導光線</div>
+    <div style="font-size:80px;margin:20px;">🔦</div>
+    <div style="font-size:22px;text-align:center;margin:15px;color:#4dd0e1;max-width:700px;">用手電筒照光，調整鏡子角度，讓光線從起點走到終點。</div>
+    <button class="btn" onclick="nextSlide()">完成 ✓</button>
+</div>
+</div>
+
+<!-- Slide 16: Challenge -->
+<div class="slide-tpl" data-slide="16">
+<div class="slide-content">
+    <div class="slide-title">🔦 迷宮挑戰</div>
+    <div style="font-size:26px;text-align:center;max-width:700px;margin:30px;line-height:1.8;color:rgba(255,255,255,0.8);">
+        製作一個光學迷宮！<br>
+        用鏡子引導光線通過所有障礙。<br>
+        能否用最少的鏡子完成？
+    </div>
+    <button class="btn" onclick="nextSlide()">完成挑戰！ ✓</button>
+</div>
+</div>
+
+<!-- Slide 17: Quiz - Total Internal Reflection -->
+<div class="slide-tpl" data-slide="17">
+<div class="slide-content">
+    <div class="slide-title">全反射是什麼？</div>
+    <div class="quiz-container" id="quiz3">
+        <div class="quiz-card" onclick="checkQuiz('quiz3',this,false)"><div class="quiz-emoji">💨</div><div>光穿透過去</div></div>
+        <div class="quiz-card" onclick="checkQuiz('quiz3',this,true)"><div class="quiz-emoji">💯</div><div>100%反射</div></div>
+        <div class="quiz-card" onclick="checkQuiz('quiz3',this,false)"><div class="quiz-emoji">📏</div><div>部分反射</div></div>
+        <div class="quiz-card" onclick="checkQuiz('quiz3',this,false)"><div class="quiz-emoji">🌈</div><div>分散成彩虹</div></div>
+    </div>
+</div>
+</div>
+
+<!-- Slide 18: Canvas - Optical Fiber TIR -->
+<div class="slide-tpl" data-slide="18">
+<div class="slide-content">
+    <div class="slide-title">光纖全反射</div>
+    <div style="font-size:20px;color:rgba(255,255,255,0.6);margin-bottom:10px;">光在光纖裡發生全反射，一直傳播下去！</div>
+    <canvas id="fiberCanvas" width="800" height="300" class="scene-canvas"></canvas>
+    <button class="btn" onclick="nextSlide()">繼續 →</button>
+</div>
+</div>
+
+<!-- Slide 19: Drag-Drop - Mirror Classification -->
+<div class="slide-tpl" data-slide="19">
+<div class="slide-content">
+    <div class="slide-title">鏡子分類認知</div>
+    <div style="font-size:18px;color:rgba(255,255,255,0.6);margin-bottom:10px;">把鏡子拖到正確分類！</div>
+    <div class="drag-container">
+        <div style="display:flex;flex-direction:column;gap:12px;" id="dragSource">
+            <div class="drag-card" draggable="true" data-type="plane">平面鏡</div>
+            <div class="drag-card" draggable="true" data-type="concave">凹面鏡</div>
+            <div class="drag-card" draggable="true" data-type="convex">凸面鏡</div>
+            <div class="drag-card" draggable="true" data-type="plane">浴室鏡</div>
+            <div class="drag-card" draggable="true" data-type="concave">手電筒反射器</div>
+            <div class="drag-card" draggable="true" data-type="convex">安全監視鏡</div>
+        </div>
+        <div class="drag-zone" data-zone="plane"><div class="zone-label">平面鏡</div></div>
+        <div class="drag-zone" data-zone="concave"><div class="zone-label">凹面鏡</div></div>
+        <div class="drag-zone" data-zone="convex"><div class="zone-label">凸面鏡</div></div>
+    </div>
+</div>
+</div>
+<!-- Slide 20: Summary & Badges -->
+<div class="slide-tpl" data-slide="20">
+<div class="slide-content">
+    <div class="slide-title">🎯 今天學了什麼</div>
+    <div style="font-size:22px;text-align:center;max-width:700px;margin:20px;line-height:2;color:#4dd0e1;">
+        ✓ 光會在鏡子上反射<br>
+        ✓ 入射角 = 反射角<br>
+        ✓ 平面鏡成像<br>
+        ✓ 凹凸面鏡特性<br>
+        ✓ 全反射和光纖
+    </div>
+    <div style="display:flex;gap:20px;justify-content:center;margin-top:30px;">
+        <div class="badge unlocked">🔍</div>
+        <div class="badge unlocked">💡</div>
+        <div class="badge unlocked">🪞</div>
+        <div class="badge unlocked">🎯</div>
+        <div class="badge unlocked">🏆</div>
+    </div>
+</div>
+</div>
+
+<!-- Slide 21: Scoreboard -->
+<div class="slide-tpl" data-slide="21">
+<div class="slide-content">
+    <div class="slide-title">📊 計分板</div>
+    <div style="margin:15px;max-width:600px;width:100%;">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:15px;">
+            <input type="text" placeholder="隊伍1" style="padding:10px 15px;font-size:16px;border:2px solid #00bcd4;border-radius:12px;background:rgba(0,188,212,0.1);color:#fff;text-align:center;" onchange="addTeam(this.value,0)">
+            <input type="text" placeholder="隊伍2" style="padding:10px 15px;font-size:16px;border:2px solid #00bcd4;border-radius:12px;background:rgba(0,188,212,0.1);color:#fff;text-align:center;" onchange="addTeam(this.value,1)">
+        </div>
+        <div id="scoreBoard" style="font-size:18px;color:#00bcd4;"></div>
+    </div>
+</div>
+</div>
+
+<!-- Slide 22: Discussion -->
+<div class="slide-tpl" data-slide="22">
+<div class="slide-content">
+    <div class="slide-title">💬 小組討論</div>
+    <div style="font-size:20px;text-align:center;max-width:700px;margin:20px;line-height:1.8;color:#4dd0e1;">
+        生活中鏡子有什麼用途？<br><br>
+        💡 提示：潛望鏡、望遠鏡、萬花筒、汽車後視鏡...
+    </div>
+    <button class="btn" onclick="nextSlide()">有想法了！ →</button>
+</div>
+</div>
+
+<!-- Slide 23: History -->
+<div class="slide-tpl" data-slide="23">
+<div class="slide-content">
+    <div class="slide-title">📜 鏡子的發展史</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;max-width:800px;width:100%;padding:0 20px;">
+        <div class="info-card" onclick="revealHistory(this, '最早的鏡子是用黑曜石或拋光的石頭做的，在3000年前的埃及就有了！')">
+            <div style="font-size:50px;margin-bottom:8px;">🪨</div>
+            <div style="font-size:20px;color:#00bcd4;">古代鏡子</div>
+            <div class="history-detail" style="font-size:14px;color:rgba(255,255,255,0.7);margin-top:8px;min-height:40px;"></div>
+        </div>
+        <div class="info-card" onclick="revealHistory(this, '中世紀時期，威尼斯人開始製造玻璃鏡。他們用汞背膜技術，讓玻璃變成了完美的鏡子！')">
+            <div style="font-size:50px;margin-bottom:8px;">🇻🇪</div>
+            <div style="font-size:20px;color:#00bcd4;">玻璃鏡發明</div>
+            <div class="history-detail" style="font-size:14px;color:rgba(255,255,255,0.7);margin-top:8px;min-height:40px;"></div>
+        </div>
+        <div class="info-card" onclick="revealHistory(this, '1835年，德國化學家用銀鍍膜技術製造高品質鏡子，直到今天我們還在用這種方法！')">
+            <div style="font-size:50px;margin-bottom:8px;">🇩🇪</div>
+            <div style="font-size:20px;color:#00bcd4;">銀鍍膜技術</div>
+            <div class="history-detail" style="font-size:14px;color:rgba(255,255,255,0.7);margin-top:8px;min-height:40px;"></div>
+        </div>
+        <div class="info-card" onclick="revealHistory(this, '現代鏡子用多層膜技術，能反射99%以上的光。用在望遠鏡、雷射、太陽能等地方！')" style="grid-column:span 2;">
+            <div style="font-size:50px;margin-bottom:8px;">🔬</div>
+            <div style="font-size:20px;color:#00bcd4;">現代多層膜鏡</div>
+            <div class="history-detail" style="font-size:14px;color:rgba(255,255,255,0.7);margin-top:8px;min-height:40px;"></div>
+        </div>
+    </div>
+</div>
+</div>
+
+<!-- Slide 24: Applications -->
+<div class="slide-tpl" data-slide="24">
+<div class="slide-content">
+    <div class="slide-title">🌟 光學儀器應用</div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:15px;max-width:900px;width:100%;padding:0 20px;">
+        <div class="info-card" onclick="revealApp(this, '潛望鏡用平面鏡反射光線，讓你看到牆角或水下的景象！')">
+            <div style="font-size:50px;margin-bottom:8px;">🚢</div>
+            <div style="font-size:18px;color:#00bcd4;">潛望鏡</div>
+            <div class="app-detail" style="font-size:14px;color:rgba(255,255,255,0.7);margin-top:8px;min-height:40px;"></div>
+        </div>
+        <div class="info-card" onclick="revealApp(this, '望遠鏡用凹面鏡聚集光線，讓遠處物體看起來更近更清楚！')">
+            <div style="font-size:50px;margin-bottom:8px;">🔭</div>
+            <div style="font-size:18px;color:#00bcd4;">反射望遠鏡</div>
+            <div class="app-detail" style="font-size:14px;color:rgba(255,255,255,0.7);margin-top:8px;min-height:40px;"></div>
+        </div>
+        <div class="info-card" onclick="revealApp(this, '萬花筒用多面鏡排列，光線在裡面反射形成對稱圖案！')">
+            <div style="font-size:50px;margin-bottom:8px;">✨</div>
+            <div style="font-size:18px;color:#00bcd4;">萬花筒</div>
+            <div class="app-detail" style="font-size:14px;color:rgba(255,255,255,0.7);margin-top:8px;min-height:40px;"></div>
+        </div>
+        <div class="info-card" onclick="revealApp(this, '手電筒用凹面鏡聚焦光線，把所有光都集中到一個方向照亮！')">
+            <div style="font-size:50px;margin-bottom:8px;">🔦</div>
+            <div style="font-size:18px;color:#00bcd4;">手電筒反射鏡</div>
+            <div class="app-detail" style="font-size:14px;color:rgba(255,255,255,0.7);margin-top:8px;min-height:40px;"></div>
+        </div>
+        <div class="info-card" onclick="revealApp(this, '汽車後視鏡通常是凸面鏡，能看到更大的範圍！')">
+            <div style="font-size:50px;margin-bottom:8px;">🚗</div>
+            <div style="font-size:18px;color:#00bcd4;">後視鏡</div>
+            <div class="app-detail" style="font-size:14px;color:rgba(255,255,255,0.7);margin-top:8px;min-height:40px;"></div>
+        </div>
+        <div class="info-card" onclick="revealApp(this, '光纖用全反射原理傳輸信號，現在的網際網路就靠光纖！')">
+            <div style="font-size:50px;margin-bottom:8px;">📡</div>
+            <div style="font-size:18px;color:#00bcd4;">光纖通訊</div>
+            <div class="app-detail" style="font-size:14px;color:rgba(255,255,255,0.7);margin-top:8px;min-height:40px;"></div>
+        </div>
+    </div>
+</div>
+</div>
+
+<!-- Slide 25: Extension 1 - Maze Designer -->
+<div class="slide-tpl" data-slide="25">
+<div class="slide-content">
+    <div class="slide-title">延伸：迷宮設計師</div>
+    <div style="font-size:20px;color:rgba(255,255,255,0.6);margin-bottom:10px;">放置鏡子引導光線到終點！</div>
+    <canvas id="mazeDesignerCanvas" width="700" height="350" class="scene-canvas"></canvas>
+    <button class="btn" onclick="nextSlide()">繼續 →</button>
+</div>
+</div>
+
+<!-- Slide 26: Extension 2 - Kaleidoscope Simulator -->
+<div class="slide-tpl" data-slide="26">
+<div class="slide-content">
+    <div class="slide-title">延伸：萬花筒模擬器</div>
+    <div style="font-size:20px;color:rgba(255,255,255,0.6);margin-bottom:10px;">旋轉看對稱圖案！</div>
+    <canvas id="kaleidoscopeCanvas" width="700" height="350" class="scene-canvas"></canvas>
+    <div style="display:flex;align-items:center;gap:20px;margin:15px;">
+        <span style="font-size:18px;">旋轉角度：</span>
+        <input type="range" id="kaleidoAngle" min="0" max="360" value="0" style="width:250px;">
+    </div>
+    <button class="btn" onclick="nextSlide()">繼續 →</button>
+</div>
+</div>
+
+<!-- Slide 27: Extension 3 - Mirror Frame Decoration -->
+<div class="slide-tpl" data-slide="27">
+<div class="slide-content">
+    <div class="slide-title">延伸：馬卡龍彩繪鏡框</div>
+    <div style="font-size:20px;color:rgba(255,255,255,0.6);margin-bottom:10px;">裝飾鏡框讓它閃閃發光！</div>
+    <canvas id="macaron2Canvas" width="500" height="350" class="scene-canvas"></canvas>
+    <button class="btn" onclick="nextSlide()">繼續 →</button>
+</div>
+</div>
+
+<!-- Slide 28: Extension 4 - Light Path Challenge -->
+<div class="slide-tpl" data-slide="28">
+<div class="slide-content">
+    <div class="slide-title">延伸：光路設計挑戰</div>
+    <div style="font-size:20px;color:rgba(255,255,255,0.6);margin-bottom:15px;">用最少鏡子引導光線！</div>
+    <div class="quiz-container" style="grid-template-columns:1fr;" id="quiz4">
+        <div class="quiz-card" onclick="checkQuiz('quiz4',this,false)"><div style="font-size:42px;">5</div><div>5面鏡子</div></div>
+        <div class="quiz-card" onclick="checkQuiz('quiz4',this,true)"><div style="font-size:42px;">3</div><div>3面鏡子</div></div>
+        <div class="quiz-card" onclick="checkQuiz('quiz4',this,false)"><div style="font-size:42px;">1</div><div>1面鏡子</div></div>
+    </div>
+</div>
+</div>
+
+<!-- Slide 29: Graduation -->
+<div class="slide-tpl" data-slide="29">
+<div class="slide-content">
+    <div style="font-size:120px;margin:20px;">🔦🪞</div>
+    <div class="slide-title">光學偵探結業了！</div>
+    <div style="font-size:24px;color:rgba(255,255,255,0.8);margin:20px;text-align:center;">
+        恭喜你成為光學大師！<br>
+        現在你能用鏡子控制光線！
+    </div>
+    <button class="btn" onclick="nextSlide()">完成課程！ 🎉</button>
+</div>
+</div>
+
+</div><!-- end slideTemplates -->
+
+<script>
+let currentSlide = 1;
+let totalSlides = 29;
+let starCount = 0;
+const slideTeacherNotes = {
+    1: "課程介紹。點擊開始按鈕進入任務。強調鏡子和光反射的重要性。",
+    2: "說明今天要學的5個偵探徽章目標。鼓勵學生完成所有挑戰。",
+    3: "播放光反射原理影片。讓學生觀察光線反射的規律。",
+    4: "測驗：光碰到鏡子會怎樣？正確答案是反彈。強調光線反射。",
+    5: "互動式反射演示。展示入射角等於反射角的原理。",
+    6: "平面鏡成像演示。拖動物體，觀察鏡像位置的變化。",
+    7: "展示凹面鏡的聚焦效果。說明為何手電筒要用凹面鏡。",
+    8: "展示入射角與反射角的線性關係圖。數學表現：θi = θr。",
+    9: "複雜迷宮演示。光線經過多面鏡的完整路徑追蹤。",
+    10: "測驗：反射遵循什麼定律？正確答案是反射定律。",
+    11: "安全重點：不要用鏡子反射太陽光到眼睛，需要護目鏡。",
+    12: "準備實驗材料：小鏡子、手電筒、紙板、膠帶。",
+    13: "製作步驟1：設計迷宮底板，標記起點和終點。",
+    14: "製作步驟2：沿迷宮放置鏡子，並用膠帶固定。",
+    15: "製作步驟3：用手電筒測試，調整鏡子角度讓光線通過。",
+    16: "挑戰任務：製作完整的光學迷宮。",
+    17: "測驗：全反射是什麼？正確答案是100%反射。",
+    18: "說明全反射原理和光纖應用。光在光纖內反覆反射傳播。",
+    19: "拖放遊戲：鏡子分類。平面鏡、凹面鏡、凸面鏡的用途。",
+    20: "總結今天學習的5個重點，獲得所有徽章。",
+    21: "計分板：記錄各隊得分。可用於團隊競賽。",
+    22: "討論：生活中鏡子有什麼用途。開放討論，激發思考。",
+    23: "鏡子發展史：從石頭到玻璃到銀鍍膜到現代多層膜鏡。",
+    24: "應用實例：潛望鏡、望遠鏡、萬花筒、手電筒、後視鏡、光纖。",
+    25: "延伸活動：設計迷宮引導光線。需要計算反射角。",
+    26: "延伸活動：萬花筒模擬器。旋轉看對稱圖案。",
+    27: "延伸活動：鏡框彩繪。配合馬卡龍主題。",
+    28: "延伸活動：最少鏡子挑戰。考驗學生對反射的理解。",
+    29: "課程結束頁。恭祝學生成為光學大師。"
+};
+
+function initSlides() {
+    const templates = document.querySelectorAll('.slide-tpl');
+    const container = document.getElementById('slideContainer');
+    templates.forEach((tpl, i) => {
+        const slide = document.createElement('div');
+        slide.className = 'slide';
+        if(i === 0) slide.classList.add('active');
+        slide.innerHTML = tpl.innerHTML;
+        slide.dataset.slide = i + 1;
+        container.appendChild(slide);
+    });
+    updateSlideInfo();
+    initStarfield();
+    setupEventListeners();
+}
+
+function updateSlideInfo() {
+    document.getElementById('pageIndicator').textContent = `${currentSlide} / ${totalSlides}`;
+    document.getElementById('teacherContent').textContent = slideTeacherNotes[currentSlide] || '教師備註';
+}
+
+function nextSlide() {
+    if(currentSlide < totalSlides) goToSlide(currentSlide + 1);
+}
+
+function prevSlide() {
+    if(currentSlide > 1) goToSlide(currentSlide - 1);
+}
+
+function goToSlide(n) {
+    currentSlide = Math.max(1, Math.min(n, totalSlides));
+    const slides = document.querySelectorAll('.slide');
+    slides.forEach(s => {
+        s.classList.remove('active', 'prev');
+        const slideNum = parseInt(s.dataset.slide);
+        if(slideNum === currentSlide) s.classList.add('active');
+        else if(slideNum < currentSlide) s.classList.add('prev');
+    });
+    updateSlideInfo();
+}
+
+function initStarfield() {
+    const canvas = document.getElementById('starfieldCanvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    const stars = [];
+    for(let i = 0; i < 200; i++) {
+        stars.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            r: Math.random() * 1.5,
+            opacity: Math.random() * 0.5 + 0.3
+        });
+    }
+    function drawStars() {
+        ctx.fillStyle = 'rgba(10,10,46,1)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#00bcd4';
+        stars.forEach(star => {
+            ctx.globalAlpha = star.opacity;
+            ctx.beginPath();
+            ctx.arc(star.x, star.y, star.r, 0, Math.PI * 2);
+            ctx.fill();
+        });
+        ctx.globalAlpha = 1;
+        requestAnimationFrame(drawStars);
+    }
+    drawStars();
+}
+
+function setupEventListeners() {
+    document.addEventListener('keydown', (e) => {
+        if(e.key === 't' || e.key === 'T') {
+            const panel = document.getElementById('teacherPanel');
+            panel.classList.toggle('visible');
+        }
+        if(e.key === 'ArrowRight') nextSlide();
+        if(e.key === 'ArrowLeft') prevSlide();
+    });
+}
+
+function checkQuiz(quizId, card, isCorrect) {
+    const cards = document.querySelectorAll(`#${quizId} .quiz-card`);
+    cards.forEach(c => c.style.pointerEvents = 'none');
+    if(isCorrect) {
+        card.style.background = 'linear-gradient(135deg, rgba(77, 208, 225, 0.5), rgba(0, 188, 212, 0.3))';
+        card.style.borderColor = '#00bcd4';
+        addStar();
+    } else {
+        card.style.opacity = '0.5';
+    }
+}
+
+function addStar() {
+    starCount++;
+    document.querySelector('.star-count').textContent = starCount;
+}
+
+function revealHistory(card, content) {
+    const detail = card.querySelector('.history-detail');
+    if(detail.textContent) {
+        detail.textContent = '';
+    } else {
+        detail.textContent = content;
+        addStar();
+    }
+}
+
+function revealApp(card, content) {
+    const detail = card.querySelector('.app-detail');
+    if(detail.textContent) {
+        detail.textContent = '';
+    } else {
+        detail.textContent = content;
+        addStar();
+    }
+}
+
+function addTeam(name, idx) {
+    if(name) {
+        const sb = document.getElementById('scoreBoard');
+        if(!sb.innerHTML) sb.innerHTML = '';
+        const row = document.createElement('div');
+        row.style.fontSize = '18px';
+        row.style.padding = '10px';
+        row.style.margin = '5px 0';
+        row.style.background = 'rgba(0,188,212,0.1)';
+        row.style.borderRadius = '8px';
+        row.textContent = `${name}: 0分`;
+        sb.appendChild(row);
+    }
+}
+
+window.addEventListener('load', initSlides);
+</script>
+</body>
+</html>

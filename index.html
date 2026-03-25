@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>超能實驗室 - 互動科學課程</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Arial', 'Microsoft YaHei', sans-serif;
+            background: #0a0a2e;
+            color: #fff;
+            min-height: 100vh;
+        }
+        canvas#bg {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none;
+        }
+        .container {
+            position: relative; z-index: 1;
+            max-width: 1000px; margin: 0 auto; padding: 40px 20px;
+        }
+        header {
+            text-align: center; margin-bottom: 50px;
+        }
+        h1 {
+            font-size: 52px; color: #FFD700;
+            text-shadow: 0 0 30px rgba(255, 215, 0, 0.5);
+            letter-spacing: 6px; margin-bottom: 12px;
+            animation: glow 2s ease-in-out infinite;
+        }
+        @keyframes glow {
+            0%, 100% { text-shadow: 0 0 20px rgba(255, 215, 0, 0.5); }
+            50% { text-shadow: 0 0 40px rgba(255, 215, 0, 0.9); }
+        }
+        .subtitle {
+            font-size: 20px; color: rgba(255,255,255,0.7); letter-spacing: 2px;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 20px;
+        }
+        .card {
+            background: linear-gradient(135deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+            border: 2px solid rgba(255,255,255,0.1);
+            border-radius: 16px;
+            padding: 24px;
+            text-decoration: none; color: #fff;
+            transition: all 0.3s ease;
+            display: flex; align-items: center; gap: 16px;
+            backdrop-filter: blur(4px);
+        }
+        .card:hover {
+            transform: translateY(-4px);
+            border-color: var(--accent);
+            box-shadow: 0 8px 30px rgba(255, 215, 0, 0.15);
+        }
+        .card-num {
+            font-size: 32px; font-weight: bold;
+            color: var(--accent); min-width: 48px; text-align: center;
+            text-shadow: 0 0 12px var(--accent);
+        }
+        .card-body h2 { font-size: 20px; margin-bottom: 4px; }
+        .card-body p { font-size: 13px; color: rgba(255,255,255,0.5); }
+        .section-label {
+            font-size: 14px; color: rgba(255,255,255,0.4);
+            text-transform: uppercase; letter-spacing: 3px;
+            margin: 36px 0 16px; padding-left: 4px;
+            border-left: 3px solid rgba(255,215,0,0.4); padding-left: 12px;
+        }
+        footer {
+            text-align: center; margin-top: 60px; padding: 20px;
+            color: rgba(255,255,255,0.3); font-size: 13px;
+        }
+    </style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<div class="container">
+    <header>
+        <h1>超能實驗室</h1>
+        <p class="subtitle">20 堂互動科學探索課程</p>
+    </header>
+
+    <div class="section-label">力學與結構 (1-5)</div>
+    <div class="grid">
+        <a class="card" href="01-氣動火箭.html" style="--accent:#FF6B4A">
+            <div class="card-num">01</div>
+            <div class="card-body"><h2>氣動火箭</h2><p>空氣動力 ‧ 發射原理</p></div>
+        </a>
+        <a class="card" href="02-鐘擺的秘密.html" style="--accent:#4FC3F7">
+            <div class="card-num">02</div>
+            <div class="card-body"><h2>鐘擺的秘密</h2><p>擺動週期 ‧ 能量守恆</p></div>
+        </a>
+        <a class="card" href="03-爆轉幽浮.html" style="--accent:#AB47BC">
+            <div class="card-num">03</div>
+            <div class="card-body"><h2>爆轉幽浮</h2><p>旋轉力學 ‧ 陀螺效應</p></div>
+        </a>
+        <a class="card" href="04-超級建築師.html" style="--accent:#66BB6A">
+            <div class="card-num">04</div>
+            <div class="card-body"><h2>超級建築師</h2><p>結構力學 ‧ 承重設計</p></div>
+        </a>
+        <a class="card" href="05-波動現形.html" style="--accent:#26C6DA">
+            <div class="card-num">05</div>
+            <div class="card-body"><h2>波動現形</h2><p>波的傳播 ‧ 振動原理</p></div>
+        </a>
+    </div>
+
+    <div class="section-label">聲音與音樂 (6-8)</div>
+    <div class="grid">
+        <a class="card" href="06-鄒族風笛.html" style="--accent:#9b59b6">
+            <div class="card-num">06</div>
+            <div class="card-body"><h2>鄒族風笛</h2><p>氣流振動 ‧ 文化探索</p></div>
+        </a>
+        <a class="card" href="07-響亮噗噗笛.html" style="--accent:#e74c3c">
+            <div class="card-num">07</div>
+            <div class="card-body"><h2>響亮噗噗笛</h2><p>共振頻率 ‧ 聲音放大</p></div>
+        </a>
+        <a class="card" href="08-各國特色樂器體驗.html" style="--accent:#3498db">
+            <div class="card-num">08</div>
+            <div class="card-body"><h2>各國特色樂器體驗</h2><p>世界音樂 ‧ 發聲原理</p></div>
+        </a>
+    </div>
+
+    <div class="section-label">光學與視覺 (9-12)</div>
+    <div class="grid">
+        <a class="card" href="09-魔幻變色鏡.html" style="--accent:#9b59b6">
+            <div class="card-num">09</div>
+            <div class="card-body"><h2>魔幻變色鏡</h2><p>光的折射 ‧ 色彩原理</p></div>
+        </a>
+        <a class="card" href="10-光學迷宮解謎.html" style="--accent:#27ae60">
+            <div class="card-num">10</div>
+            <div class="card-body"><h2>光學迷宮解謎</h2><p>反射定律 ‧ 光路設計</p></div>
+        </a>
+        <a class="card" href="11-轉頭恐龍.html" style="--accent:#FF7043">
+            <div class="card-num">11</div>
+            <div class="card-body"><h2>轉頭恐龍</h2><p>視覺錯覺 ‧ 透視原理</p></div>
+        </a>
+        <a class="card" href="12-掌中藍天.html" style="--accent:#42A5F5">
+            <div class="card-num">12</div>
+            <div class="card-body"><h2>掌中藍天</h2><p>光的散射 ‧ 天空顏色</p></div>
+        </a>
+    </div>
+
+    <div class="section-label">熱學與溫度 (13-16)</div>
+    <div class="grid">
+        <a class="card" href="13-自製溫度計.html" style="--accent:#EF5350">
+            <div class="card-num">13</div>
+            <div class="card-body"><h2>自製溫度計</h2><p>熱脹冷縮 ‧ 溫度測量</p></div>
+        </a>
+        <a class="card" href="14-轟隆隆外燃機.html" style="--accent:#FF8A65">
+            <div class="card-num">14</div>
+            <div class="card-body"><h2>轟隆隆外燃機</h2><p>熱能轉換 ‧ 引擎原理</p></div>
+        </a>
+        <a class="card" href="15-釣冰大賽.html" style="--accent:#4DD0E1">
+            <div class="card-num">15</div>
+            <div class="card-body"><h2>釣冰大賽</h2><p>凝固點 ‧ 相態變化</p></div>
+        </a>
+        <a class="card" href="16-泰坦號神秘事件.html" style="--accent:#5C6BC0">
+            <div class="card-num">16</div>
+            <div class="card-body"><h2>泰坦號神秘事件</h2><p>壓力原理 ‧ 深海探索</p></div>
+        </a>
+    </div>
+
+    <div class="section-label">電與磁 (17-20)</div>
+    <div class="grid">
+        <a class="card" href="17-磁力放大術.html" style="--accent:#EC407A">
+            <div class="card-num">17</div>
+            <div class="card-body"><h2>磁力放大術</h2><p>磁場原理 ‧ 電磁鐵</p></div>
+        </a>
+        <a class="card" href="18-電磁力量轉換.html" style="--accent:#FFA726">
+            <div class="card-num">18</div>
+            <div class="card-body"><h2>電磁力量轉換</h2><p>電生磁 ‧ 馬達原理</p></div>
+        </a>
+        <a class="card" href="19-Disco電漿球.html" style="--accent:#CE93D8">
+            <div class="card-num">19</div>
+            <div class="card-body"><h2>Disco電漿球</h2><p>電漿態 ‧ 電場放電</p></div>
+        </a>
+        <a class="card" href="20-自製單極馬達.html" style="--accent:#FFD54F">
+            <div class="card-num">20</div>
+            <div class="card-body"><h2>自製單極馬達</h2><p>電流磁場 ‧ 洛倫茲力</p></div>
+        </a>
+    </div>
+
+    <footer>超能實驗室 &copy; 2026 SEC 科學教育中心</footer>
+</div>
+
+<script>
+const canvas = document.getElementById('bg');
+const ctx = canvas.getContext('2d');
+let stars = [];
+function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    stars = Array.from({length: 120}, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        r: Math.random() * 1.5 + 0.5,
+        speed: Math.random() * 0.3 + 0.1,
+        alpha: Math.random()
+    }));
+}
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    stars.forEach(s => {
+        s.alpha += (Math.random() - 0.5) * 0.02;
+        s.alpha = Math.max(0.2, Math.min(1, s.alpha));
+        s.y += s.speed;
+        if (s.y > canvas.height) { s.y = 0; s.x = Math.random() * canvas.width; }
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255,255,255,${s.alpha})`;
+        ctx.fill();
+    });
+    requestAnimationFrame(draw);
+}
+resize();
+draw();
+window.addEventListener('resize', resize);
+</script>
+</body>
+</html>

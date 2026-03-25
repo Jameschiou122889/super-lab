@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>自製單極馬達 - 互動教學簡報</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body { width: 100%; height: 100%; font-family: 'Arial', 'Microsoft YaHei', sans-serif; background: #0a0a2e; color: #fff; overflow: hidden; user-select: none; }
+        body { position: relative; }
+        #particleCanvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 50; }
+        #starfieldCanvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+        #slideContainer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+        .slide { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; opacity: 0; transform: translateX(100%); transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55); z-index: 1; background: transparent; }
+        .slide.active { opacity: 1; transform: translateX(0); z-index: 10; }
+        .slide-content { width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; position: relative; z-index: 2; padding: 40px; padding-bottom: 70px; overflow-y: auto; }
+        .slide-title { font-size: 64px; font-weight: bold; margin-bottom: 30px; text-align: center; color: #FFD700; text-shadow: 0 0 20px rgba(255, 215, 0, 0.5); letter-spacing: 4px; animation: titleGlow 2s ease-in-out infinite; }
+        @keyframes titleGlow { 0%, 100% { text-shadow: 0 0 20px rgba(255, 215, 0, 0.5); } 50% { text-shadow: 0 0 40px rgba(255, 215, 0, 0.8); } }
+        .btn { padding: 15px 40px; font-size: 24px; background: #2ecc71; color: white; border: none; border-radius: 50px; cursor: pointer; margin: 10px; font-weight: bold; box-shadow: 0 4px 15px rgba(46, 204, 113, 0.4); transition: all 0.3s ease; }
+        .btn:hover { transform: scale(1.1); box-shadow: 0 6px 20px rgba(46, 204, 113, 0.6); }
+        .btn:active { transform: scale(0.95); }
+        #starCounter { position: fixed; top: 20px; right: 20px; font-size: 28px; background: rgba(255, 215, 0, 0.1); padding: 10px 20px; border-radius: 20px; border: 2px solid #FFD700; z-index: 100; display: flex; align-items: center; gap: 10px; }
+        .star-count { font-weight: bold; color: #FFD700; }
+        .quiz-container { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; width: 100%; max-width: 900px; padding: 20px; }
+        .quiz-card { background: linear-gradient(135deg, rgba(46, 204, 113, 0.2), rgba(255, 215, 0, 0.2)); border: 3px solid #2ecc71; border-radius: 20px; padding: 25px; text-align: center; cursor: pointer; transition: all 0.3s ease; font-size: 28px; font-weight: bold; min-height: 130px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 10px; }
+        .quiz-card:hover { transform: scale(1.05); box-shadow: 0 0 20px rgba(46, 204, 113, 0.8); border-color: #FFD700; }
+        .quiz-card.disabled { opacity: 0.5; pointer-events: none; }
+        .quiz-emoji { font-size: 50px; }
+        .badge { width: 80px; height: 80px; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 40px; background: rgba(255, 215, 0, 0.1); border: 3px solid rgba(255, 215, 0, 0.3); margin: 10px; cursor: pointer; transition: all 0.3s ease; }
+        .badge.locked { opacity: 0.4; filter: grayscale(1); }
+        .badge.unlocked { background: rgba(255, 215, 0, 0.3); border-color: #FFD700; box-shadow: 0 0 20px rgba(255, 215, 0, 0.5); animation: badgePulse 1s ease-in-out infinite; }
+        @keyframes badgePulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+        @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-20px); } }
+        input[type="range"] { width: 100%; height: 10px; border-radius: 5px; background: linear-gradient(to right, #2ecc71, #FFD700); outline: none; -webkit-appearance: none; appearance: none; cursor: pointer; max-width: 400px; }
+        input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 30px; height: 30px; border-radius: 50%; background: #FFD700; cursor: pointer; box-shadow: 0 0 10px rgba(255, 215, 0, 0.8); }
+        .scene-canvas { background: transparent; border: none; max-width: 100%; }
+        .info-card { background: rgba(46, 204, 113, 0.15); border: 2px solid rgba(255, 215, 0, 0.3); border-radius: 20px; padding: 25px; text-align: center; transition: all 0.3s ease; cursor: pointer; }
+        .info-card:hover { transform: scale(1.05); border-color: #FFD700; box-shadow: 0 0 15px rgba(255, 215, 0, 0.3); }
+        #navBar { position: fixed; bottom: 0; left: 0; right: 0; height: 50px; background: rgba(0, 0, 0, 0.7); display: flex; align-items: center; justify-content: space-between; padding: 0 20px; z-index: 200; border-top: 1px solid rgba(255, 215, 0, 0.2); }
+        @media (max-width: 768px) { .slide-title { font-size: 42px; } .btn { padding: 12px 30px; font-size: 18px; } .quiz-container { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+    <canvas id="starfieldCanvas"></canvas>
+    <canvas id="particleCanvas"></canvas>
+    <div id="slideContainer"></div>
+    <div id="starCounter"><span>⭐</span><span class="star-count">0</span></div>
+    <div id="navBar">
+        <div style="display:flex;align-items:center;gap:15px;">
+            <button onclick="prevSlide()" style="background:none;border:1px solid rgba(255,215,0,0.4);color:#FFD700;padding:5px 15px;border-radius:8px;cursor:pointer;">← 上一頁</button>
+            <span id="pageIndicator" style="color:#FFD700;font-size:16px;min-width:80px;text-align:center;">1 / 37</span>
+            <button onclick="nextSlide()" style="background:none;border:1px solid rgba(255,215,0,0.4);color:#FFD700;padding:5px 15px;border-radius:8px;cursor:pointer;">下一頁 →</button>
+        </div>
+        <div style="font-size:13px;color:rgba(255,255,255,0.5);">超能實驗室</div>
+    </div>
+
+<div id="slideTemplates" style="display:none;">
+
+<div class="slide-tpl" data-slide="1">
+<div class="slide-content">
+    <div style="font-size:150px;animation:bounce 1s infinite;margin-bottom:30px;">🔋</div>
+    <div class="slide-title">自製單極馬達</div>
+    <div style="font-size:22px;color:rgba(255,255,255,0.6);margin-bottom:30px;">超能實驗室 ─ 第二十課</div>
+    <button class="btn" onclick="nextSlide()">開始任務 ▶</button>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="2">
+<div class="slide-content">
+    <div class="slide-title">單極馬達介紹</div>
+    <div style="font-size:20px;text-align:center;margin:30px;line-height:2;">學習目標：<br>✓ 認識安培力和左手定則<br>✓ 理解馬達工作原理與換向器<br>✓ 學習電磁感應與洛倫茲力<br>✓ 動手製作簡單馬達模型<br>✓ 探索性能優化與應用<br><br>⚠️ 警告：注意安全與電路連接</div>
+    <div style="display:flex;gap:20px;justify-content:center;">
+        <div class="badge locked">⚡</div>
+        <div class="badge locked">🧲</div>
+        <div class="badge locked">⚙️</div>
+        <div class="badge locked">🏆</div>
+        <div class="badge locked">⭐</div>
+    </div>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="3">
+<div class="slide-content">
+    <div class="slide-title">什麼是安培力</div>
+    <div style="font-size:18px;text-align:center;margin:30px;line-height:2.2;">當電流通過導體<br>在磁場中會受到神秘的力的作用<br>這個力被稱為「安培力」（Ampere Force）<br>由法國物理學家安培發現<br><br>安培力大小：F = BIL<br>F - 力的大小（牛頓）<br>B - 磁場強度（特斯拉）<br>I - 電流（安培）<br>L - 導體長度（米）<br><br>力的方向由「左手定則」決定<br>這是馬達的核心原理</div>
+    <canvas id="c3" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="4">
+<div class="slide-content">
+    <div class="slide-title">左手定則</div>
+    <div style="font-size:22px;text-align:center;margin:30px;line-height:2;">伸出左手：<br>磁感線方向穿過手心<br>四指指向電流方向<br>大拇指就是力的方向<br>（安培力的方向）</div>
+    <canvas id="c4" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="5">
+<div class="slide-content">
+    <div class="slide-title">馬達的基本結構</div>
+    <div style="font-size:22px;text-align:center;margin:30px;line-height:2;">定子：產生磁場（磁鐵）<br>轉子：含有線圈的軸<br>電刷與換向器：提供電流<br>軸承：支持轉軸旋轉<br>完整系統就能旋轉！</div>
+    <canvas id="c5" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="6">
+<div class="slide-content">
+    <div class="slide-title">為什麼需要換向器</div>
+    <div style="font-size:22px;text-align:center;margin:30px;line-height:2;">線圈旋轉時方向會改變<br>如果電流方向不變<br>安培力會反向<br>馬達會停止運轉<br>換向器自動改變電流方向</div>
+    <canvas id="c6" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="7">
+<div class="slide-content">
+    <div class="slide-title">單極馬達的特點</div>
+    <div style="font-size:22px;text-align:center;margin:30px;line-height:2;">結構最簡單<br>只需一個磁極<br>一根旋轉軸<br>通過電池就能工作<br>是學習馬達原理的最佳選擇</div>
+    <canvas id="c7" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="8">
+<div class="slide-content">
+    <div class="slide-title">製作所需材料</div>
+    <div style="font-size:20px;text-align:center;margin:30px;line-height:2;">電池組（6V或9V）<br>銅線（中等粗度）<br>強力磁鐵<br>軸承或銅片<br>膠水與支架</div>
+    <canvas id="c8" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="9">
+<div class="slide-content">
+    <div class="slide-title">步驟一：製作線圈</div>
+    <div style="font-size:22px;text-align:center;margin:30px;line-height:2;">將銅線繞成矩形線圈<br>繞20-30圈<br>留出足夠長的軸線<br>保持線圈平衡<br>是成功的關鍵</div>
+    <canvas id="c9" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="10">
+<div class="slide-content">
+    <div class="slide-title">步驟二：製作支架</div>
+    <div style="font-size:22px;text-align:center;margin:30px;line-height:2;">用銅片或鋁片製作<br>兩個支點用來支撐軸線<br>一側連接電池正極<br>另一側連接電池負極<br>支架要保持水平</div>
+    <canvas id="c10" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="11">
+<div class="slide-content">
+    <div class="slide-title">步驟三：安裝磁鐵</div>
+    <div style="font-size:22px;text-align:center;margin:30px;line-height:2;">將磁鐵放在線圈附近<br>磁鐵要足夠強力<br>距離不能太近<br>確保線圈能自由旋轉<br>磁鐵與線圈間隔約1cm</div>
+    <canvas id="c11" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="12">
+<div class="slide-content">
+    <div class="slide-title">步驟四：連接電源</div>
+    <div style="font-size:22px;text-align:center;margin:30px;line-height:2;">連接電池到支架上<br>確保接觸良好<br>從低電壓開始測試<br>觀察線圈是否轉動<br>調整磁鐵位置</div>
+    <canvas id="c12" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="13">
+<div class="slide-content">
+    <div class="slide-title">馬達不轉的原因</div>
+    <div style="font-size:20px;text-align:center;margin:30px;line-height:2;">✗ 線圈不平衡<br>✗ 軸線接觸不良<br>✗ 磁鐵太弱<br>✗ 線圈圈數太少<br>✗ 電源連接反向</div>
+    <canvas id="c13" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="14">
+<div class="slide-content">
+    <div class="slide-title">影響轉速的因素</div>
+    <div style="font-size:22px;text-align:center;margin:30px;line-height:2;">1. 磁場強度<br>2. 電流大小<br>3. 線圈圈數<br>4. 線圈面積<br>5. 摩擦力大小</div>
+    <canvas id="c14" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="15">
+<div class="slide-content">
+    <div class="slide-title">改進馬達性能</div>
+    <div class="quiz-container">
+        <div class="info-card"><div style="font-size:32px;margin-bottom:10px;">⚡</div><strong>提升轉速</strong><br>增加電壓<br>增強磁鐵<br>減少摩擦</div>
+        <div class="info-card"><div style="font-size:32px;margin-bottom:10px;">💪</div><strong>提升扭矩</strong><br>增加線圈圈數<br>加大線圈面積<br>強化磁場</div>
+    </div>
+    <canvas id="c15" class="scene-canvas" width="600" height="100"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="16">
+<div class="slide-content">
+    <div class="slide-title">多轉子馬達</div>
+    <div style="font-size:22px;text-align:center;margin:30px;line-height:2;">安裝多個線圈<br>相位錯開<br>減少轉速波動<br>提升運轉穩定性<br>這就是多相馬達</div>
+    <canvas id="c16" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="17">
+<div class="slide-content">
+    <div class="slide-title">馬達的實際應用</div>
+    <div style="font-size:20px;text-align:center;margin:30px;line-height:2;">家用電器（冰箱、洗衣機）<br>工業機械（工廠生產線）<br>交通運輸（電動汽車）<br>日常生活（風扇、手鑽）<br>幾乎無處不在</div>
+    <canvas id="c17" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="18">
+<div class="slide-content">
+    <div class="slide-title">馬達與發電機</div>
+    <div style="font-size:22px;text-align:center;margin:30px;line-height:2;">馬達：電能→機械能<br>發電機：機械能→電能<br>原理相同<br>只是功能相反<br>可以互相轉換</div>
+    <canvas id="c18" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="19">
+<div class="slide-content">
+    <div class="slide-title">磁場強度調節</div>
+    <div style="font-size:18px;text-align:center;margin:20px;">調整磁鐵強度影響轉速：</div>
+    <div style="margin:30px;display:flex;flex-direction:column;align-items:center;gap:20px;">
+        <div>
+            <label style="font-size:18px;">磁場強度：</label>
+            <input type="range" id="slider19" min="1" max="10" value="5" style="width:300px;">
+            <div id="out19" style="font-size:20px;color:#FFD700;margin-top:10px;">5 特斯拉</div>
+        </div>
+        <div id="rpm19" style="font-size:18px;background:rgba(46,204,113,0.1);padding:15px;border-radius:10px;width:300px;text-align:center;">轉速：2500 RPM</div>
+    </div>
+    <canvas id="c19" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="20">
+<div class="slide-content">
+    <div class="slide-title">電流大小調節</div>
+    <div style="font-size:18px;text-align:center;margin:20px;">調整電流影響轉速：</div>
+    <div style="margin:30px;display:flex;flex-direction:column;align-items:center;gap:20px;">
+        <div>
+            <label style="font-size:18px;">電流：</label>
+            <input type="range" id="slider20" min="1" max="5" value="3" style="width:300px;">
+            <div id="out20" style="font-size:20px;color:#FFD700;margin-top:10px;">3 A</div>
+        </div>
+        <div id="rpm20" style="font-size:18px;background:rgba(46,204,113,0.1);padding:15px;border-radius:10px;width:300px;text-align:center;">轉速：1500 RPM</div>
+    </div>
+    <canvas id="c20" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="21">
+<div class="slide-content">
+    <div class="slide-title">線圈設計變化</div>
+    <div style="font-size:18px;text-align:center;margin:20px;">不同線圈形狀的效果：</div>
+    <div style="display:flex;gap:30px;justify-content:center;margin:30px;">
+        <div style="text-align:center;">
+            <div style="font-size:16px;margin-bottom:15px;">方形線圈</div>
+            <canvas id="c21a" class="scene-canvas" width="120" height="120"></canvas>
+        </div>
+        <div style="text-align:center;">
+            <div style="font-size:16px;margin-bottom:15px;">圓形線圈</div>
+            <canvas id="c21b" class="scene-canvas" width="120" height="120"></canvas>
+        </div>
+        <div style="text-align:center;">
+            <div style="font-size:16px;margin-bottom:15px;">多邊形線圈</div>
+            <canvas id="c21c" class="scene-canvas" width="120" height="120"></canvas>
+        </div>
+        <div style="text-align:center;">
+            <div style="font-size:16px;margin-bottom:15px;">最優設計</div>
+            <canvas id="c21d" class="scene-canvas" width="120" height="120"></canvas>
+        </div>
+    </div>
+    <button class="btn" onclick="addStars(2);">比較設計 ✓</button>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="22">
+<div class="slide-content">
+    <div class="slide-title">效率測試</div>
+    <div style="font-size:18px;text-align:center;margin:20px;">測量馬達效率：</div>
+    <div style="margin:30px;display:flex;flex-direction:column;align-items:center;gap:20px;">
+        <div>
+            <label style="font-size:18px;">輸入功率：</label>
+            <input type="range" id="slider22" min="5" max="50" value="25" style="width:300px;">
+            <div id="out22" style="font-size:20px;color:#FFD700;margin-top:10px;">25 W</div>
+        </div>
+        <div id="eff22" style="font-size:18px;background:rgba(46,204,113,0.1);padding:15px;border-radius:10px;width:300px;text-align:center;">效率：85%</div>
+    </div>
+    <canvas id="c22" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="23">
+<div class="slide-content">
+    <div class="slide-title">馬達性能綜合模擬</div>
+    <div style="font-size:18px;text-align:center;margin:20px;">調整多個參數看效能：</div>
+    <div style="margin:30px;display:flex;flex-direction:column;align-items:center;gap:20px;">
+        <div>
+            <label style="font-size:18px;">工作功率：</label>
+            <input type="range" id="slider24" min="10" max="100" value="50" style="width:300px;">
+            <div id="out24" style="font-size:20px;color:#FFD700;margin-top:10px;">50 W</div>
+        </div>
+        <div id="performance" style="font-size:18px;background:rgba(46,204,113,0.1);padding:15px;border-radius:10px;width:300px;text-align:center;">馬達性能：中等</div>
+    </div>
+    <canvas id="c23" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="24">
+<div class="slide-content">
+    <div class="slide-title">實驗：磁場強度測試</div>
+    <div style="font-size:20px;text-align:center;margin:30px;">測試不同磁鐵對轉速影響</div>
+    <button class="btn" onclick="addStars(5);unlock(1);">完成測試 ✓</button>
+    <canvas id="c24" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="25">
+<div class="slide-content">
+    <div class="slide-title">實驗：轉速記錄</div>
+    <div style="font-size:20px;text-align:center;margin:30px;">記錄不同條件下的轉速</div>
+    <button class="btn" onclick="addStars(5);unlock(2);">完成記錄 ✓</button>
+    <canvas id="c25" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="26">
+<div class="slide-content">
+    <div class="slide-title">實驗：電池對比</div>
+    <div style="font-size:20px;text-align:center;margin:30px;">比較不同電池的輸出</div>
+    <button class="btn" onclick="addStars(5);unlock(3);">完成對比 ✓</button>
+    <canvas id="c26" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="27">
+<div class="slide-content">
+    <div class="slide-title">設計改良版馬達</div>
+    <div style="font-size:20px;text-align:center;margin:30px;">設計更高效的馬達</div>
+    <button class="btn" onclick="addStars(10);unlock(4);">完成設計 ✓</button>
+    <canvas id="c27" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="28">
+<div class="slide-content">
+    <div class="slide-title">電磁感應與洛倫茲力</div>
+    <div style="font-size:18px;text-align:center;margin:30px;line-height:2.2;">洛倫茲力：電荷在磁場中受到的力<br>公式：F = q × v × B × sin(θ)<br>f - 力（牛頓）<br>q - 電荷量（庫侖）<br>v - 速度（米/秒）<br>B - 磁場強度（特斯拉）<br>θ - 速度與磁場夾角<br><br>電流本質是帶電粒子（電子）的流動<br>安培力是洛倫茲力的巨觀表現<br>這就是馬達工作的微觀本質</div>
+    <button class="btn" onclick="addStars(2);">學習公式 📐</button>
+    <canvas id="c28" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="29">
+<div class="slide-content">
+    <div class="slide-title">線圈匝數與扭矩</div>
+    <div style="font-size:18px;text-align:center;margin:20px;">調整線圈圈數影響扭矩：</div>
+    <div style="margin:30px;display:flex;flex-direction:column;align-items:center;gap:20px;">
+        <div>
+            <label style="font-size:18px;">線圈圈數：</label>
+            <input type="range" id="slider23" min="5" max="50" value="25" style="width:300px;">
+            <div id="out23" style="font-size:20px;color:#FFD700;margin-top:10px;">25 圈</div>
+        </div>
+        <div id="torque23" style="font-size:18px;background:rgba(46,204,113,0.1);padding:15px;border-radius:10px;width:300px;text-align:center;">扭矩：50 N·m</div>
+    </div>
+    <canvas id="c29" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="30">
+<div class="slide-content">
+    <div class="slide-title">換向器的重要性</div>
+    <div style="font-size:18px;text-align:center;margin:30px;line-height:2.2;">換向器（Commutator）自動切換電流方向<br>由銅片和碳電刷組成<br>作用：當線圈旋轉時<br>❌ 不用換向器 → 安培力反向 → 馬達停止<br>✓ 使用換向器 → 電流反向 → 力始終相同方向<br><br>結果：線圈始終受力向同一方向旋轉<br>這是連續旋轉的關鍵<br>設計越精密效率越高效果越好<br>工業馬達都採用多片換向器設計</div>
+    <button class="btn" onclick="addStars(3);unlock(0);">觀察換向器效果 🔄</button>
+    <canvas id="c30" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="31">
+<div class="slide-content">
+    <div class="slide-title">知識測驗1：安培力基礎</div>
+    <div class="quiz-container">
+        <div class="quiz-card" onclick="checkAnswer(this, true)">安培力是馬達核心原理<br><span class="quiz-emoji">⚡</span></div>
+        <div class="quiz-card" onclick="checkAnswer(this, false)">安培力不受磁場影響<br><span class="quiz-emoji">✗</span></div>
+        <div class="quiz-card" onclick="checkAnswer(this, true)">左手定則判斷力的方向<br><span class="quiz-emoji">🖐️</span></div>
+        <div class="quiz-card" onclick="checkAnswer(this, false)">安培力大小與速度無關<br><span class="quiz-emoji">❌</span></div>
+    </div>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="32">
+<div class="slide-content">
+    <div class="slide-title">知識測驗2：馬達製造</div>
+    <div class="quiz-container">
+        <div class="quiz-card" onclick="checkAnswer(this, true)">換向器改變電流方向<br><span class="quiz-emoji">🔄</span></div>
+        <div class="quiz-card" onclick="checkAnswer(this, false)">更多線圈圈數會減速<br><span class="quiz-emoji">❌</span></div>
+        <div class="quiz-card" onclick="checkAnswer(this, true)">線圈平衡很重要<br><span class="quiz-emoji">⚙️</span></div>
+        <div class="quiz-card" onclick="checkAnswer(this, false)">磁鐵離線圈越遠越好<br><span class="quiz-emoji">✗</span></div>
+    </div>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="33">
+<div class="slide-content">
+    <div class="slide-title">知識測驗3：性能調整</div>
+    <div class="quiz-container">
+        <div class="quiz-card" onclick="checkAnswer(this, true)">增加電壓提升轉速<br><span class="quiz-emoji">⚡</span></div>
+        <div class="quiz-card" onclick="checkAnswer(this, false)">強力磁鐵會減速<br><span class="quiz-emoji">❌</span></div>
+        <div class="quiz-card" onclick="checkAnswer(this, true)">馬達和發電機原理相同<br><span class="quiz-emoji">🔄</span></div>
+        <div class="quiz-card" onclick="checkAnswer(this, false)">電流方向改變不影響旋轉<br><span class="quiz-emoji">✗</span></div>
+    </div>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="34">
+<div class="slide-content">
+    <div class="slide-title">馬達的實際應用拓展</div>
+    <div style="font-size:20px;text-align:center;margin:30px;line-height:2;">電動機車與自行車<br>工業機器人與機械臂<br>家用電器（吹風機、攪拌機）<br>醫療設備（手術鑽、吸引器）<br>運動器材（跑步機、健身單車）</div>
+    <button class="btn" onclick="addStars(3);unlock(3);">了解應用 🏭</button>
+    <canvas id="c34" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="35">
+<div class="slide-content">
+    <div class="slide-title">高效馬達設計原則</div>
+    <div style="font-size:20px;text-align:center;margin:30px;line-height:2;">減少摩擦力：使用軸承<br>優化磁場分佈：強力磁鐵<br>增加線圈面積：更高扭矩<br>完美平衡：減少震動<br>精密換向器：連續高效能</div>
+    <button class="btn" onclick="addStars(3);unlock(4);">優化設計 ⚙️</button>
+    <canvas id="c35" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="36">
+<div class="slide-content">
+    <div class="slide-title">課堂總結</div>
+    <div style="font-size:22px;text-align:center;margin:30px;line-height:1.8;">掌握了安培力的奧秘<br>理解了馬達的工作原理<br>學會了製作簡單馬達<br>理解了洛倫茲力與電磁感應<br>馬達改變了整個世界</div>
+    <canvas id="c36" class="scene-canvas" width="600" height="150"></canvas>
+</div>
+</div>
+
+<div class="slide-tpl" data-slide="37">
+<div class="slide-content">
+    <div style="font-size:64px;margin-bottom:20px;animation:bounce 1s infinite;">🏆</div>
+    <div class="slide-title">恭喜完成課程！</div>
+    <div style="font-size:20px;color:rgba(255,255,255,0.8);margin:30px;text-align:center;">從電流的微妙作用開始<br>成功製造了旋轉的力量<br>馬達與洛倫茲力盡在眼前<br>你已成為工程師！<br><br><span style="color:#FFD700;font-size:24px;">#單極馬達 #安培力 #電磁世界</span></div>
+</div>
+</div>
+
+</div>
+
+<script>
+let currentSlide = 1, starCount = 0, achievements = [false, false, false, false, false];
+const totalSlides = 37;
+
+window.addEventListener('DOMContentLoaded', function() {
+    initStarfield();
+    initParticles();
+    initSlides();
+    gotoSlide(1);
+});
+
+function initStarfield() {
+    const c = document.getElementById('starfieldCanvas');
+    const ctx = c.getContext('2d');
+    c.width = window.innerWidth;
+    c.height = window.innerHeight;
+    ctx.fillStyle = '#0a0a2e';
+    ctx.fillRect(0, 0, c.width, c.height);
+    for (let i = 0; i < 200; i++) {
+        ctx.fillStyle = 'rgba(255,255,255,' + (Math.random() * 0.5 + 0.3) + ')';
+        ctx.fillRect(Math.random() * c.width, Math.random() * c.height, Math.random() * 2, Math.random() * 2);
+    }
+}
+
+function initParticles() {
+    const c = document.getElementById('particleCanvas');
+    const ctx = c.getContext('2d');
+    c.width = window.innerWidth;
+    c.height = window.innerHeight;
+    const p = [];
+    function animate() {
+        ctx.clearRect(0, 0, c.width, c.height);
+        if (Math.random() < 0.3) {
+            p.push({x: Math.random() * c.width, y: c.height, vy: -Math.random() * 3, life: 1});
+        }
+        for (let i = p.length - 1; i >= 0; i--) {
+            const x = p[i];
+            x.y += x.vy;
+            x.life -= 0.01;
+            if (x.life <= 0) p.splice(i, 1);
+            else {
+                ctx.fillStyle = 'rgba(46,204,113,' + x.life + ')';
+                ctx.fillRect(x.x, x.y, 2, 2);
+            }
+        }
+        requestAnimationFrame(animate);
+    }
+    animate();
+}
+
+function initSlides() {
+    const container = document.getElementById('slideContainer');
+    document.querySelectorAll('.slide-tpl').forEach(tpl => {
+        const slide = document.createElement('div');
+        slide.className = 'slide';
+        slide.innerHTML = tpl.innerHTML;
+        slide.setAttribute('data-slide', tpl.getAttribute('data-slide'));
+        container.appendChild(slide);
+    });
+}
+
+function gotoSlide(n) {
+    currentSlide = Math.max(1, Math.min(n, totalSlides));
+    document.querySelectorAll('.slide').forEach(s => s.classList.remove('active'));
+    document.querySelector(`.slide[data-slide="${currentSlide}"]`)?.classList.add('active');
+    document.getElementById('pageIndicator').textContent = `${currentSlide} / ${totalSlides}`;
+}
+
+function nextSlide() { gotoSlide(currentSlide + 1); }
+function prevSlide() { gotoSlide(currentSlide - 1); }
+function addStars(n) {
+    starCount += n;
+    document.querySelector('.star-count').textContent = starCount;
+}
+
+function unlock(i) {
+    if (!achievements[i]) {
+        achievements[i] = true;
+        document.querySelectorAll('.badge')[i].classList.remove('locked');
+        document.querySelectorAll('.badge')[i].classList.add('unlocked');
+    }
+}
+
+function check(el, q) {
+    el.style.background = 'rgba(46,204,113,0.3)';
+    el.classList.add('disabled');
+    addStars(3);
+}
+
+function checkAnswer(el, isCorrect) {
+    if (isCorrect) {
+        el.style.background = 'rgba(46,204,113,0.5)';
+        el.style.borderColor = '#FFD700';
+        el.style.boxShadow = '0 0 20px rgba(46,204,113,0.8)';
+        addStars(5);
+    } else {
+        el.style.background = 'rgba(255,0,0,0.3)';
+        el.style.borderColor = '#FF6B6B';
+    }
+    el.classList.add('disabled');
+}
+
+document.getElementById('slider19')?.addEventListener('input', (e) => {
+    const v = e.target.value;
+    document.getElementById('out19').textContent = v + ' 特斯拉';
+    document.getElementById('rpm19').textContent = '轉速：' + (v * 500) + ' RPM';
+});
+
+document.getElementById('slider20')?.addEventListener('input', (e) => {
+    const v = e.target.value;
+    document.getElementById('out20').textContent = v + ' A';
+    document.getElementById('rpm20').textContent = '轉速：' + (v * 500) + ' RPM';
+});
+
+document.getElementById('slider22')?.addEventListener('input', (e) => {
+    const v = e.target.value;
+    document.getElementById('out22').textContent = v + ' W';
+    document.getElementById('eff22').textContent = '效率：' + (70 + parseInt(v / 2)) + '%';
+});
+
+document.getElementById('slider23')?.addEventListener('input', (e) => {
+    const v = e.target.value;
+    document.getElementById('out23').textContent = v + ' 圈';
+    document.getElementById('torque23').textContent = '扭矩：' + (v * 2) + ' N·m';
+});
+
+document.getElementById('slider24')?.addEventListener('input', (e) => {
+    const v = e.target.value;
+    document.getElementById('out24').textContent = v + ' W';
+    const perf = v < 30 ? '弱' : v < 70 ? '中等' : '強';
+    document.getElementById('performance').textContent = '馬達性能：' + perf;
+});
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight') nextSlide();
+    if (e.key === 'ArrowLeft') prevSlide();
+});
+
+for (let i = 3; i <= 37; i++) {
+    const c = document.getElementById('c' + i);
+    if (c) {
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = 'rgba(46,204,113,0.1)';
+        ctx.fillRect(10, 10, c.width - 20, c.height - 20);
+        ctx.strokeStyle = '#FFD700';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(10, 10, c.width - 20, c.height - 20);
+    }
+}
+
+['21a', '21b', '21c', '21d'].forEach(id => {
+    const c = document.getElementById('c' + id);
+    if (c) {
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = 'rgba(46,204,113,0.1)';
+        ctx.fillRect(5, 5, c.width - 10, c.height - 10);
+    }
+});
+</script>
+</body>
+</html>

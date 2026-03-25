@@ -1,0 +1,1666 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>鐘擺的秘密 - 超能實驗室</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Arial', '微軟雅黑', sans-serif;
+            background: linear-gradient(135deg, #0a0a2e 0%, #16213e 100%);
+            color: #fff;
+            overflow: hidden;
+            height: 100vh;
+            position: relative;
+        }
+        
+        #starfield {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #0a0a2e 0%, #16213e 100%);
+            z-index: 0;
+        }
+        
+        .star {
+            position: absolute;
+            background: white;
+            border-radius: 50%;
+            opacity: 0;
+        }
+        
+        #mainContent {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .slide-container {
+            width: 90%;
+            max-width: 1200px;
+            height: 85%;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 20px;
+            border: 2px solid #4ECDC4;
+            box-shadow: 0 20px 60px rgba(78, 205, 196, 0.3), inset 0 0 60px rgba(78, 205, 196, 0.1);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+        
+        .slide {
+            width: 100%;
+            height: 100%;
+            display: none;
+            padding: 40px;
+            opacity: 0;
+            transition: opacity 0.8s cubic-bezier(0.42, 0, 0.58, 1);
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            overflow-y: auto;
+        }
+        
+        .slide[data-slide="1"] {
+            max-height: 100vh;
+            overflow: hidden;
+            padding: 20px 40px;
+        }
+        
+        .slide.active {
+            display: flex;
+            opacity: 1;
+        }
+        
+        .slide::-webkit-scrollbar {
+            width: 8px;
+        }
+        
+        .slide::-webkit-scrollbar-track {
+            background: rgba(78, 205, 196, 0.1);
+            border-radius: 10px;
+        }
+        
+        .slide::-webkit-scrollbar-thumb {
+            background: #4ECDC4;
+            border-radius: 10px;
+        }
+        
+        .slide h1 {
+            font-size: 3.5rem;
+            margin-bottom: 20px;
+            background: linear-gradient(135deg, #4ECDC4, #FFD700);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            animation: titleGlow 3s ease-in-out infinite;
+            text-shadow: 0 0 20px rgba(78, 205, 196, 0.5);
+        }
+        
+        .slide h2 {
+            font-size: 2.5rem;
+            margin-bottom: 30px;
+            color: #4ECDC4;
+            text-shadow: 0 0 10px rgba(78, 205, 196, 0.5);
+        }
+        
+        .slide h3 {
+            font-size: 1.8rem;
+            color: #FFD700;
+            margin-bottom: 20px;
+        }
+        
+        .slide p, .slide li {
+            font-size: 1.2rem;
+            line-height: 1.8;
+            margin: 15px 0;
+            color: #e0e0e0;
+        }
+        
+        .slide ul, .slide ol {
+            text-align: left;
+            display: inline-block;
+            margin: 20px auto;
+        }
+        
+        @keyframes titleGlow {
+            0%, 100% { text-shadow: 0 0 10px rgba(78, 205, 196, 0.5), 0 0 20px rgba(255, 215, 0, 0.3); }
+            50% { text-shadow: 0 0 20px rgba(78, 205, 196, 0.8), 0 0 40px rgba(255, 215, 0, 0.6); }
+        }
+        
+        @keyframes pendulumSwing {
+            0%, 100% { transform: rotateZ(-30deg); }
+            50% { transform: rotateZ(30deg); }
+        }
+        
+        @keyframes badgePulse {
+            0%, 100% { transform: scale(1); box-shadow: 0 0 0 rgba(78, 205, 196, 0.5); }
+            50% { transform: scale(1.05); box-shadow: 0 0 20px rgba(78, 205, 196, 0.8); }
+        }
+        
+        @keyframes slideInLeft {
+            from { transform: translateX(-100px); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        
+        @keyframes slideInRight {
+            from { transform: translateX(100px); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .btn {
+            background: linear-gradient(135deg, #4ECDC4, #3DB8B0);
+            color: #0a0a2e;
+            border: none;
+            padding: 15px 40px;
+            font-size: 1.2rem;
+            border-radius: 50px;
+            cursor: pointer;
+            margin: 10px;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            box-shadow: 0 10px 30px rgba(78, 205, 196, 0.4);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .btn:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 40px rgba(78, 205, 196, 0.6);
+        }
+        
+        .btn:active {
+            transform: translateY(0);
+        }
+        
+        .quiz-card {
+            background: rgba(78, 205, 196, 0.1);
+            border: 2px solid #4ECDC4;
+            border-radius: 15px;
+            padding: 20px;
+            margin: 15px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            flex: 1;
+            min-width: 200px;
+            max-width: 300px;
+            min-height: 80px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .quiz-card:hover {
+            background: rgba(78, 205, 196, 0.2);
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(78, 205, 196, 0.4);
+        }
+        
+        .quiz-card.disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            background: rgba(78, 205, 196, 0.05);
+        }
+        
+        .quiz-card.disabled:hover {
+            transform: none;
+            box-shadow: none;
+        }
+        
+        .quiz-card p {
+            font-size: 1.1rem;
+            margin: 0;
+        }
+        
+        .badge {
+            display: inline-block;
+            background: linear-gradient(135deg, #FFD700, #FFA500);
+            color: #0a0a2e;
+            padding: 10px 20px;
+            border-radius: 25px;
+            margin: 5px;
+            font-weight: bold;
+            box-shadow: 0 5px 15px rgba(255, 215, 0, 0.4);
+            animation: badgePulse 2s ease-in-out infinite;
+        }
+        
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: rgba(78, 205, 196, 0.2);
+            border-radius: 10px;
+            overflow: hidden;
+            margin-top: 20px;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4ECDC4, #FFD700);
+            width: 0%;
+            transition: width 0.3s ease;
+            box-shadow: 0 0 10px rgba(78, 205, 196, 0.8);
+        }
+        
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 90%;
+            max-width: 1200px;
+            margin-top: 20px;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+        
+        .nav-btn {
+            background: linear-gradient(135deg, #4ECDC4, #3DB8B0);
+            color: #0a0a2e;
+            border: none;
+            padding: 10px 30px;
+            font-size: 1rem;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(78, 205, 196, 0.4);
+        }
+        
+        .nav-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(78, 205, 196, 0.6);
+        }
+        
+        .nav-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .slide-counter {
+            color: #4ECDC4;
+            font-size: 1.2rem;
+            font-weight: bold;
+            min-width: 100px;
+            text-align: center;
+        }
+        
+        #starCounter {
+            color: #FFD700;
+            font-size: 1.3rem;
+            font-weight: bold;
+            min-width: 150px;
+            text-align: center;
+            background: rgba(255, 215, 0, 0.1);
+            padding: 8px 15px;
+            border-radius: 20px;
+            border: 2px solid #FFD700;
+            box-shadow: 0 0 10px rgba(255, 215, 0, 0.3);
+        }
+        
+        .scene-canvas {
+            width: 100%;
+            max-width: 600px;
+            height: 350px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 15px;
+            border: 2px solid #4ECDC4;
+            margin: 20px 0;
+        }
+        
+        .info-card {
+            background: rgba(78, 205, 196, 0.1);
+            border-left: 4px solid #4ECDC4;
+            padding: 20px;
+            margin: 15px auto;
+            border-radius: 10px;
+            max-width: 550px;
+            text-align: left;
+        }
+        
+        .info-card strong {
+            color: #FFD700;
+        }
+        
+        .teacher-panel {
+            position: fixed;
+            top: 0;
+            right: -400px;
+            width: 400px;
+            height: 100%;
+            background: rgba(10, 10, 46, 0.95);
+            border-left: 3px solid #4ECDC4;
+            padding: 30px;
+            overflow-y: auto;
+            z-index: 1000;
+            transition: right 0.3s ease;
+            box-shadow: -10px 0 30px rgba(78, 205, 196, 0.3);
+        }
+        
+        .teacher-panel.active {
+            right: 0;
+        }
+        
+        .teacher-panel h2 {
+            color: #4ECDC4;
+            margin-bottom: 20px;
+            font-size: 1.8rem;
+        }
+        
+        .teacher-content {
+            font-size: 0.95rem;
+            line-height: 1.6;
+            color: #e0e0e0;
+        }
+        
+        .teacher-content p {
+            margin-bottom: 15px;
+        }
+        
+        .video-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            padding-bottom: 56.25%;
+            height: 0;
+            overflow: hidden;
+            border-radius: 15px;
+            border: 2px solid #4ECDC4;
+            margin: 20px 0;
+        }
+        
+        .video-container iframe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border: none;
+            border-radius: 15px;
+        }
+        
+        .scoreboard {
+            width: 100%;
+            max-width: 600px;
+            background: rgba(78, 205, 196, 0.1);
+            border: 2px solid #4ECDC4;
+            border-radius: 15px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+        
+        .team-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px;
+            background: rgba(255, 215, 0, 0.05);
+            border-radius: 10px;
+            margin: 10px 0;
+            border-left: 4px solid #FFD700;
+            gap: 10px;
+        }
+        
+        .team-name {
+            font-weight: bold;
+            color: #4ECDC4;
+            font-size: 1.1rem;
+            flex: 1;
+        }
+        
+        .team-score {
+            color: #FFD700;
+            font-size: 1.3rem;
+            font-weight: bold;
+            min-width: 60px;
+            text-align: right;
+        }
+        
+        .team-btn {
+            padding: 5px 10px;
+            font-size: 0.9rem;
+        }
+        
+        .grid-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 20px;
+            width: 100%;
+            max-width: 900px;
+            margin: 20px auto;
+        }
+        
+        .card {
+            background: rgba(78, 205, 196, 0.1);
+            border: 2px solid #4ECDC4;
+            border-radius: 15px;
+            padding: 20px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            min-height: 120px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .card:hover {
+            background: rgba(78, 205, 196, 0.2);
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(78, 205, 196, 0.4);
+        }
+        
+        .card.revealed {
+            background: rgba(255, 215, 0, 0.1);
+            border-color: #FFD700;
+        }
+        
+        .card.revealed:hover {
+            box-shadow: 0 10px 30px rgba(255, 215, 0, 0.3);
+        }
+        
+        .slider-container {
+            margin: 20px 0;
+            width: 100%;
+            max-width: 400px;
+            background: rgba(78, 205, 196, 0.1);
+            padding: 20px;
+            border-radius: 15px;
+            border: 2px solid #4ECDC4;
+        }
+        
+        .slider-label {
+            color: #4ECDC4;
+            font-weight: bold;
+            margin-bottom: 10px;
+            text-align: left;
+        }
+        
+        input[type="range"] {
+            width: 100%;
+            height: 8px;
+            cursor: pointer;
+            background: linear-gradient(to right, #4ECDC4, #FFD700);
+            border-radius: 5px;
+            outline: none;
+            -webkit-appearance: none;
+        }
+        
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 25px;
+            height: 25px;
+            cursor: pointer;
+            background: linear-gradient(135deg, #4ECDC4, #3DB8B0);
+            border-radius: 50%;
+            box-shadow: 0 0 10px rgba(78, 205, 196, 0.8);
+        }
+        
+        input[type="range"]::-moz-range-thumb {
+            width: 25px;
+            height: 25px;
+            cursor: pointer;
+            background: linear-gradient(135deg, #4ECDC4, #3DB8B0);
+            border-radius: 50%;
+            border: none;
+            box-shadow: 0 0 10px rgba(78, 205, 196, 0.8);
+        }
+        
+        .slider-value {
+            color: #FFD700;
+            font-size: 1.1rem;
+            margin-top: 10px;
+            text-align: center;
+        }
+        
+        .flex-center {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            flex-wrap: wrap;
+            margin: 20px 0;
+        }
+        
+        .countdown {
+            font-size: 5rem;
+            color: #FFD700;
+            font-weight: bold;
+            text-shadow: 0 0 20px rgba(255, 215, 0, 0.8);
+            animation: badgePulse 1s ease-in-out;
+        }
+        
+        @media (max-width: 768px) {
+            .slide h1 { font-size: 2.5rem; }
+            .slide h2 { font-size: 1.8rem; }
+            .slide p, .slide li { font-size: 1rem; }
+            .btn { padding: 12px 30px; font-size: 1rem; }
+            .controls { flex-direction: column; gap: 10px; }
+            .teacher-panel { width: 100%; right: -100%; }
+            .grid-cards { grid-template-columns: 1fr; }
+            .quiz-card { min-width: 100%; max-width: 100%; }
+        }
+    </style>
+</head>
+<body>
+    <div id="starfield"></div>
+    <div id="mainContent">
+        <div class="slide-container">
+            <!-- Slide 1 -->
+            <div class="slide" data-slide="1">
+                <h1>🕰️ 鐘擺的秘密 🕰️</h1>
+                <p style="font-size: 1.5rem; margin: 30px 0;">探索時間的奧秘，成為時間守護者</p>
+                <div class="badge">準備好了嗎？</div>
+                <button class="btn" onclick="goToSlide(2)">開始任務 ▶</button>
+            </div>
+            <!-- Slide 2 -->
+            <div class="slide" data-slide="2">
+                <h2>⏰ 時間守護者啟動</h2>
+                <p>親愛的科學家！古人如何知道現在幾點？他們如何精確計時？</p>
+                <canvas id="waveCanvas" class="scene-canvas"></canvas>
+                <div class="info-card">
+                    <strong>🎯 今日任務：</strong>
+                    <ol>
+                        <li>發現鐘擺擺盪的秘密</li>
+                        <li>測量鐘擺長度和時間的關係</li>
+                        <li>像古代計時師一樣，用科學守護時間</li>
+                    </ol>
+                </div>
+                <button class="btn" onclick="goToSlide(3)">繼續 ▶</button>
+            </div>
+            <!-- Slide 3 -->
+            <div class="slide" data-slide="3">
+                <h2>認識伽利略的鐘擺</h2>
+                <p>400年前的偉大發現</p>
+                <div class="video-container">
+                    <iframe src="https://www.youtube.com/embed/uMp1A_AmnMo" allowfullscreen></iframe>
+                </div>
+                <p style="font-size: 0.95rem; margin-top: 15px;">觀察：鐘擺在不停擺盪，齒輪隨著鐘擺一下一下轉動</p>
+                <button class="btn" onclick="goToSlide(4)">下一個 ▶</button>
+            </div>
+            <!-- Slide 4 -->
+            <div class="slide" data-slide="4">
+                <h2>💓 你的身體就是計時器</h2>
+                <p>把手指放在手腕內側，感受脈搏跳動</p>
+                <canvas id="pulseCanvas" class="scene-canvas"></canvas>
+                <p style="margin: 20px 0; font-size: 1.4rem;">一下、一下、一下⋯⋯</p>
+                <div class="info-card">
+                    <strong>古人的秘密：</strong>
+                    <p>古人用脈搏計時！規律跳動就像鐘擺一樣。</p>
+                </div>
+                <button class="btn" onclick="goToSlide(5)">下一個 ▶</button>
+            </div>
+            <!-- Slide 5 -->
+            <div class="slide" data-slide="5">
+                <h2>✨ 鐘擺的等時性秘密</h2>
+                <p>無論擺幅多大，一次往返的時間都相同！</p>
+                <canvas id="isoCanvas" class="scene-canvas"></canvas>
+                <div class="slider-container">
+                    <div class="slider-label">調整擺幅：</div>
+                    <input type="range" id="isoSlider" min="10" max="60" value="30" onchange="drawIso(300, parseInt(this.value))">
+                    <div class="slider-value" id="isoValue">擺幅：30°</div>
+                </div>
+                <p style="font-size: 0.95rem; color: #FFD700;">⏱️ 試試看，無論你怎麼改變擺幅，週期都一樣！</p>
+                <button class="btn" onclick="goToSlide(6)">下一個 ▶</button>
+            </div>
+            <!-- Slide 6 -->
+            <div class="slide" data-slide="6">
+                <h2>📏 長度影響週期</h2>
+                <p>改變鐘擺的長度，週期會如何變化？</p>
+                <canvas id="lenCanvas" class="scene-canvas"></canvas>
+                <div class="slider-container">
+                    <div class="slider-label">調整長度：</div>
+                    <input type="range" id="lenSlider" min="50" max="200" value="100" onchange="updateLenCanvas()">
+                    <div class="slider-value" id="lenValue">長度：100px (週期≈ 2.0秒)</div>
+                </div>
+                <button class="btn" onclick="goToSlide(7)">下一個 ▶</button>
+            </div>
+            <!-- Slide 7 -->
+            <div class="slide" data-slide="7">
+                <h2>📐 鐘擺週期公式</h2>
+                <div class="info-card" style="max-width: 600px;">
+                    <p style="font-size: 1.5rem; color: #FFD700; margin: 20px 0;"><strong>T = 2π√(L/g)</strong></p>
+                    <p><strong style="color: #FFD700;">T</strong> = 週期（秒）</p>
+                    <p><strong style="color: #FFD700;">L</strong> = 鐘擺長度（公尺）</p>
+                    <p><strong style="color: #FFD700;">g</strong> = 重力加速度 ≈ 9.8 m/s²</p>
+                </div>
+                <div class="badge" style="margin-top: 20px;">💡 更長的鐘擺 = 更長的週期</div>
+                <button class="btn" onclick="goToSlide(8)">下一個 ▶</button>
+            </div>
+            <!-- Slide 8 -->
+            <div class="slide" data-slide="8">
+                <h2>📊 長度與週期的關係</h2>
+                <canvas id="graphCanvas" class="scene-canvas"></canvas>
+                <p>觀察曲線：週期與長度的平方根成正比</p>
+                <button class="btn" onclick="goToSlide(9)">下一個 ▶</button>
+            </div>
+            <!-- Slide 9 -->
+            <div class="slide" data-slide="9">
+                <h2>🏁 競速挑戰</h2>
+                <p>哪個鐘擺先完成10次擺盪？</p>
+                <canvas id="raceCanvas" class="scene-canvas"></canvas>
+                <button class="btn" onclick="startRace()">開始競速!</button>
+                <button class="btn" onclick="goToSlide(10)">下一個 ▶</button>
+            </div>
+            <!-- Slide 10 -->
+            <div class="slide" data-slide="10">
+                <h2>👨‍🔬 伽利略的故事</h2>
+                <p>1581年，比薩大教堂的發現</p>
+                <canvas id="foucaultCanvas" class="scene-canvas"></canvas>
+                <div class="info-card">
+                    <strong>💭 傳説：</strong>
+                    <p>伽利略觀看懸掛的吊燈搖晃，用自己的脈搏計時，發現無論搖晃幅度大小，時間都相同！這啟發了他創造更精確的計時儀器。</p>
+                </div>
+                <button class="btn" onclick="goToSlide(11)">下一個 ▶</button>
+            </div>
+            <!-- Slide 11 -->
+            <div class="slide" data-slide="11">
+                <h2>你知道嗎？</h2>
+                <p>鐘擺的週期取決於什麼？</p>
+                <div class="flex-center">
+                    <div class="quiz-card" onclick="checkQuiz('q1a', this, true)">
+                        <p><strong>鐘擺的長度</strong></p>
+                    </div>
+                    <div class="quiz-card" onclick="checkQuiz('q1b', this, false)">
+                        <p><strong>鐘擺的重量</strong></p>
+                    </div>
+                    <div class="quiz-card" onclick="checkQuiz('q1c', this, false)">
+                        <p><strong>推的力氣有多大</strong></p>
+                    </div>
+                </div>
+                <button class="btn" onclick="goToSlide(12)">下一個 ▶</button>
+            </div>
+            <!-- Slide 12 -->
+            <div class="slide" data-slide="12">
+                <h2>📦 製作你的鐘擺</h2>
+                <p>需要準備的材料：</p>
+                <div class="info-card">
+                    <ul>
+                        <li>棉線（長度 30-100cm）</li>
+                        <li>鉛塊或砝碼（20-50g）</li>
+                        <li>懸掛架或支架</li>
+                        <li>直尺或捲尺</li>
+                        <li>計時器或手機</li>
+                        <li>膠帶和標記筆</li>
+                    </ul>
+                </div>
+                <button class="btn" onclick="goToSlide(13)">下一個 ▶</button>
+            </div>
+            <!-- Slide 13 -->
+            <div class="slide" data-slide="13">
+                <h2>🔧 組裝步驟（第1部分）</h2>
+                <div class="info-card">
+                    <ol>
+                        <li><strong>綁定鉛塊</strong>：把鉛塊綁在棉線下方，綁很緊確保不會掉</li>
+                        <li><strong>調整長度</strong>：測量線長至20cm，用膠帶標記位置</li>
+                        <li><strong>懸掛鐘擺</strong>：輪流到懸掛架上安裝，老師檢查穩定性</li>
+                    </ol>
+                </div>
+                <button class="btn" onclick="goToSlide(14)">下一個 ▶</button>
+            </div>
+            <!-- Slide 14 -->
+            <div class="slide" data-slide="14">
+                <h2>🔧 組裝步驟（第2部分）</h2>
+                <div class="info-card">
+                    <ol>
+                        <li><strong>試擺</strong>：輕輕推動重物，觀察鐘擺是否平順擺盪</li>
+                        <li><strong>檢查安全</strong>：確認懸掛點穩定，鐘擺能自由擺盪不轉圈</li>
+                        <li><strong>準備記錄</strong>：準備數據記錄表和計時工具</li>
+                    </ol>
+                </div>
+                <button class="btn" onclick="goToSlide(15)">下一個 ▶</button>
+            </div>
+            <!-- Slide 15 -->
+            <div class="slide" data-slide="15">
+                <h2>⚠️ 時間守護者的安全誓言</h2>
+                <div class="info-card">
+                    <p style="color: #FF6B6B; margin: 10px 0;"><strong>🚫 禁止事項：</strong></p>
+                    <ul>
+                        <li>鐘擺擺動時跑到它的前面</li>
+                        <li>用力推鐘擺或搖晃懸掛點</li>
+                        <li>在鐘擺還在擺時去動它</li>
+                    </ul>
+                    <p style="color: #4ECDC4; margin: 15px 0 10px 0;"><strong>✅ 必須做到：</strong></p>
+                    <ul>
+                        <li>等待老師說『停』才能靠近</li>
+                        <li>所有人都在安全距離外觀察</li>
+                    </ul>
+                </div>
+                <button class="btn" onclick="goToSlide(16)">下一個 ▶</button>
+            </div>
+            <!-- Slide 16 -->
+            <div class="slide" data-slide="16">
+                <h2>🧪 開始實驗！</h2>
+                <p>準備好探索鐘擺的秘密了嗎？</p>
+                <button class="btn" onclick="startMission()">開始倒數計時！</button>
+                <div id="countdownDisplay" style="margin-top: 30px;"></div>
+                <button class="btn" onclick="goToSlide(17)" style="margin-top: 20px;">下一個 ▶</button>
+            </div>
+            <!-- Slide 17 -->
+            <div class="slide" data-slide="17">
+                <h2>📐 測量步驟</h2>
+                <div class="info-card">
+                    <ol>
+                        <li><strong>基準測試 (20cm)：</strong>計算10次往返花幾秒</li>
+                        <li><strong>延長測試 (40cm)：</strong>把棉線加長，重複計時</li>
+                        <li><strong>進階測試 (60cm)：</strong>最後測試最長的鐘擺</li>
+                        <li><strong>數據記錄：</strong>記下每組的時間數據</li>
+                        <li><strong>分析規律：</strong>比較三組數據，發現長度與週期的關係</li>
+                    </ol>
+                </div>
+                <button class="btn" onclick="goToSlide(18)">下一個 ▶</button>
+            </div>
+            <!-- Slide 18 -->
+            <div class="slide" data-slide="18">
+                <h2>🏆 隊伍排名</h2>
+                <div class="scoreboard" id="scoreboardContainer">
+                    <div id="scoreboardContent"></div>
+                </div>
+                <button class="btn" onclick="addTeam('隊伍' + Math.floor(Math.random()*1000), Math.floor(Math.random()*4))">加入新隊伍</button>
+                <button class="btn" onclick="goToSlide(19)">下一個 ▶</button>
+            </div>
+            <!-- Slide 19 -->
+            <div class="slide" data-slide="19">
+                <h2>知識檢驗</h2>
+                <p>下列哪些因素會影響鐘擺的週期？</p>
+                <div class="flex-center">
+                    <div class="quiz-card" onclick="checkQuiz('q2a', this, true)">
+                        <p><strong>鐘擺的長度</strong></p>
+                    </div>
+                    <div class="quiz-card" onclick="checkQuiz('q2b', this, false)">
+                        <p><strong>鐘擺的顏色</strong></p>
+                    </div>
+                </div>
+                <button class="btn" onclick="goToSlide(20)">下一個 ▶</button>
+            </div>
+            <!-- Slide 20 -->
+            <div class="slide" data-slide="20">
+                <h2>🔍 鐘擺在生活中</h2>
+                <p>點擊卡片發現鐘擺的應用</p>
+                <div class="grid-cards" id="examplesGrid"></div>
+                <button class="btn" onclick="goToSlide(21)">下一個 ▶</button>
+            </div>
+            <!-- Slide 21 -->
+            <div class="slide" data-slide="21">
+                <h2>⏳ 鐘擺的歷史</h2>
+                <p>點擊卡片了解重要時刻</p>
+                <div class="grid-cards" id="historyGrid"></div>
+                <button class="btn" onclick="goToSlide(22)">下一個 ▶</button>
+            </div>
+            <!-- Slide 22 -->
+            <div class="slide" data-slide="22">
+                <h2>👨‍🏭 古代計時師的智慧</h2>
+                <canvas id="energyCanvas" class="scene-canvas"></canvas>
+                <div class="info-card">
+                    <p><strong>秒擺鐘的設計：</strong></p>
+                    <ul>
+                        <li>鐘擺長度約1公尺左右</li>
+                        <li>每次擺盪正好是1秒</li>
+                        <li>用齒輪傳動，每擺一下指針就走一步</li>
+                        <li>精確計時，改變了人類文明！</li>
+                    </ul>
+                </div>
+                <button class="btn" onclick="goToSlide(23)">下一個 ▶</button>
+            </div>
+            <!-- Slide 23 -->
+            <div class="slide" data-slide="23">
+                <h2>🎯 終極挑戰</h2>
+                <p>如果想讓鐘走得更快，應該怎麼做？</p>
+                <div class="flex-center">
+                    <div class="quiz-card" onclick="checkQuiz('q3a', this, true)">
+                        <p><strong>縮短棉線</strong></p>
+                    </div>
+                    <div class="quiz-card" onclick="checkQuiz('q3b', this, false)">
+                        <p><strong>加長棉線</strong></p>
+                    </div>
+                    <div class="quiz-card" onclick="checkQuiz('q3c', this, false)">
+                        <p><strong>增加鉛塊重量</strong></p>
+                    </div>
+                </div>
+                <button class="btn" onclick="goToSlide(24)">下一個 ▶</button>
+            </div>
+            <!-- Slide 24 -->
+            <div class="slide" data-slide="24">
+                <h2>🎓 反思與總結</h2>
+                <div class="info-card">
+                    <p><strong>你學到了什麼？</strong></p>
+                    <ul>
+                        <li>鐘擺有『等時性』——擺動規律不變</li>
+                        <li>長度影響擺盪時間</li>
+                        <li>古人利用這個原理製造精確的時鐘</li>
+                        <li>科學來自觀察和測量</li>
+                    </ul>
+                </div>
+                <button class="btn" onclick="goToSlide(25)">下一個 ▶</button>
+            </div>
+            <!-- Slide 25 -->
+            <div class="slide" data-slide="25">
+                <h2>🔬 選擇延伸活動</h2>
+                <div class="grid-cards">
+                    <div class="card" onclick="goToSlide(26)">
+                        <div style="font-size: 2rem; margin-bottom: 10px;">📏</div>
+                        <div style="font-weight: bold; color: #4ECDC4;">不同繩長比賽</div>
+                        <div style="font-size: 0.9rem; margin-top: 5px;">測試繩長對週期的影響</div>
+                    </div>
+                    <div class="card" onclick="goToSlide(27)">
+                        <div style="font-size: 2rem; margin-bottom: 10px;">⚖️</div>
+                        <div style="font-weight: bold; color: #4ECDC4;">不同重物測試</div>
+                        <div style="font-size: 0.9rem; margin-top: 5px;">測試重量對週期的影響</div>
+                    </div>
+                    <div class="card" onclick="goToSlide(28)">
+                        <div style="font-size: 2rem; margin-bottom: 10px;">⏰</div>
+                        <div style="font-weight: bold; color: #4ECDC4;">設計自己的時鐘</div>
+                        <div style="font-size: 0.9rem; margin-top: 5px;">用鐘擺設計時間測量工具</div>
+                    </div>
+                    <div class="card" onclick="goToSlide(29)">
+                        <div style="font-size: 2rem; margin-bottom: 10px;">🎨</div>
+                        <div style="font-weight: bold; color: #4ECDC4;">畫擺錘運動軌跡</div>
+                        <div style="font-size: 0.9rem; margin-top: 5px;">觀察並繪製擺錘的運動軌跡</div>
+                    </div>
+                </div>
+            </div>
+            <!-- Slide 26 - Different String Lengths -->
+            <div class="slide" data-slide="26">
+                <h2>📏 不同繩長比賽</h2>
+                <p style="margin-bottom: 15px; color: #FFD700; font-weight: bold;">測試：繩長是否影響鐘擺的擺盪時間？</p>
+                <div style="background: rgba(78, 205, 196, 0.1); border: 2px solid #4ECDC4; border-radius: 15px; padding: 20px; margin: 15px auto; max-width: 700px; overflow-x: auto;">
+                    <table style="width: 100%; border-collapse: collapse; color: #fff;">
+                        <thead>
+                            <tr style="background: rgba(78, 205, 196, 0.2); border-bottom: 2px solid #4ECDC4;">
+                                <th style="padding: 12px; text-align: left; color: #4ECDC4;">繩長(cm)</th>
+                                <th style="padding: 12px; text-align: center; color: #4ECDC4;">10次擺盪時間(秒)</th>
+                                <th style="padding: 12px; text-align: center; color: #4ECDC4;">平均單次(秒)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr style="border-bottom: 1px solid rgba(78, 205, 196, 0.3);">
+                                <td style="padding: 12px;">10</td>
+                                <td style="padding: 12px; text-align: center;"><input type="text" placeholder="量好填這裡" style="width: 120px; padding: 8px; background: rgba(255,255,255,0.1); border: 1px solid #4ECDC4; border-radius: 5px; color: #fff; text-align: center;"></td>
+                                <td style="padding: 12px; text-align: center;"><input type="text" placeholder="自動計算" style="width: 120px; padding: 8px; background: rgba(255,255,255,0.05); border: 1px solid #999; border-radius: 5px; color: #999; text-align: center;" disabled></td>
+                            </tr>
+                            <tr style="border-bottom: 1px solid rgba(78, 205, 196, 0.3);">
+                                <td style="padding: 12px;">20</td>
+                                <td style="padding: 12px; text-align: center;"><input type="text" placeholder="量好填這裡" style="width: 120px; padding: 8px; background: rgba(255,255,255,0.1); border: 1px solid #4ECDC4; border-radius: 5px; color: #fff; text-align: center;"></td>
+                                <td style="padding: 12px; text-align: center;"><input type="text" placeholder="自動計算" style="width: 120px; padding: 8px; background: rgba(255,255,255,0.05); border: 1px solid #999; border-radius: 5px; color: #999; text-align: center;" disabled></td>
+                            </tr>
+                            <tr style="border-bottom: 1px solid rgba(78, 205, 196, 0.3);">
+                                <td style="padding: 12px;">40</td>
+                                <td style="padding: 12px; text-align: center;"><input type="text" placeholder="量好填這裡" style="width: 120px; padding: 8px; background: rgba(255,255,255,0.1); border: 1px solid #4ECDC4; border-radius: 5px; color: #fff; text-align: center;"></td>
+                                <td style="padding: 12px; text-align: center;"><input type="text" placeholder="自動計算" style="width: 120px; padding: 8px; background: rgba(255,255,255,0.05); border: 1px solid #999; border-radius: 5px; color: #999; text-align: center;" disabled></td>
+                            </tr>
+                            <tr style="border-bottom: 1px solid rgba(78, 205, 196, 0.3);">
+                                <td style="padding: 12px;">60</td>
+                                <td style="padding: 12px; text-align: center;"><input type="text" placeholder="量好填這裡" style="width: 120px; padding: 8px; background: rgba(255,255,255,0.1); border: 1px solid #4ECDC4; border-radius: 5px; color: #fff; text-align: center;"></td>
+                                <td style="padding: 12px; text-align: center;"><input type="text" placeholder="自動計算" style="width: 120px; padding: 8px; background: rgba(255,255,255,0.05); border: 1px solid #999; border-radius: 5px; color: #999; text-align: center;" disabled></td>
+                            </tr>
+                            <tr style="border-bottom: 1px solid rgba(78, 205, 196, 0.3);">
+                                <td style="padding: 12px;">80</td>
+                                <td style="padding: 12px; text-align: center;"><input type="text" placeholder="量好填這裡" style="width: 120px; padding: 8px; background: rgba(255,255,255,0.1); border: 1px solid #4ECDC4; border-radius: 5px; color: #fff; text-align: center;"></td>
+                                <td style="padding: 12px; text-align: center;"><input type="text" placeholder="自動計算" style="width: 120px; padding: 8px; background: rgba(255,255,255,0.05); border: 1px solid #999; border-radius: 5px; color: #999; text-align: center;" disabled></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p style="margin-top: 20px; font-weight: bold; color: #4ECDC4;">📝 你的結論：</p>
+                <textarea placeholder="寫下你發現了什麼..." style="width: 90%; max-width: 700px; height: 80px; padding: 12px; background: rgba(255,255,255,0.05); border: 2px solid #4ECDC4; border-radius: 10px; color: #fff; font-family: Arial, sans-serif; resize: vertical;"></textarea>
+                <div style="margin-top: 20px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
+                    <button class="btn" onclick="location.reload()">🔄 清除記錄</button>
+                    <button class="btn" onclick="goToSlide(25)">⬅ 回到活動選擇</button>
+                </div>
+            </div>
+            <!-- Slide 27 - Different Weight Test -->
+            <div class="slide" data-slide="27">
+                <h2>⚖️ 不同重物測試</h2>
+                <p style="margin-bottom: 15px; color: #FFD700; font-weight: bold;">測試：重物的重量是否影響鐘擺的擺盪時間？</p>
+                <div style="background: rgba(78, 205, 196, 0.1); border: 2px solid #4ECDC4; border-radius: 15px; padding: 20px; margin: 15px auto; max-width: 700px; overflow-x: auto;">
+                    <table style="width: 100%; border-collapse: collapse; color: #fff;">
+                        <thead>
+                            <tr style="background: rgba(78, 205, 196, 0.2); border-bottom: 2px solid #4ECDC4;">
+                                <th style="padding: 12px; text-align: left; color: #4ECDC4;">重物種類</th>
+                                <th style="padding: 12px; text-align: center; color: #4ECDC4;">重量(大概)</th>
+                                <th style="padding: 12px; text-align: center; color: #4ECDC4;">10次擺盪時間(秒)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr style="border-bottom: 1px solid rgba(78, 205, 196, 0.3);">
+                                <td style="padding: 12px;">迴紋針</td>
+                                <td style="padding: 12px; text-align: center;"><input type="text" placeholder="量好填這裡" style="width: 120px; padding: 8px; background: rgba(255,255,255,0.1); border: 1px solid #4ECDC4; border-radius: 5px; color: #fff; text-align: center;"></td>
+                                <td style="padding: 12px; text-align: center;"><input type="text" placeholder="量好填這裡" style="width: 120px; padding: 8px; background: rgba(255,255,255,0.1); border: 1px solid #4ECDC4; border-radius: 5px; color: #fff; text-align: center;"></td>
+                            </tr>
+                            <tr style="border-bottom: 1px solid rgba(78, 205, 196, 0.3);">
+                                <td style="padding: 12px;">橡皮擦</td>
+                                <td style="padding: 12px; text-align: center;"><input type="text" placeholder="量好填這裡" style="width: 120px; padding: 8px; background: rgba(255,255,255,0.1); border: 1px solid #4ECDC4; border-radius: 5px; color: #fff; text-align: center;"></td>
+                                <td style="padding: 12px; text-align: center;"><input type="text" placeholder="量好填這裡" style="width: 120px; padding: 8px; background: rgba(255,255,255,0.1); border: 1px solid #4ECDC4; border-radius: 5px; color: #fff; text-align: center;"></td>
+                            </tr>
+                            <tr style="border-bottom: 1px solid rgba(78, 205, 196, 0.3);">
+                                <td style="padding: 12px;">小石頭</td>
+                                <td style="padding: 12px; text-align: center;"><input type="text" placeholder="量好填這裡" style="width: 120px; padding: 8px; background: rgba(255,255,255,0.1); border: 1px solid #4ECDC4; border-radius: 5px; color: #fff; text-align: center;"></td>
+                                <td style="padding: 12px; text-align: center;"><input type="text" placeholder="量好填這裡" style="width: 120px; padding: 8px; background: rgba(255,255,255,0.1); border: 1px solid #4ECDC4; border-radius: 5px; color: #fff; text-align: center;"></td>
+                            </tr>
+                            <tr style="border-bottom: 1px solid rgba(78, 205, 196, 0.3);">
+                                <td style="padding: 12px;">鐵螺帽</td>
+                                <td style="padding: 12px; text-align: center;"><input type="text" placeholder="量好填這裡" style="width: 120px; padding: 8px; background: rgba(255,255,255,0.1); border: 1px solid #4ECDC4; border-radius: 5px; color: #fff; text-align: center;"></td>
+                                <td style="padding: 12px; text-align: center;"><input type="text" placeholder="量好填這裡" style="width: 120px; padding: 8px; background: rgba(255,255,255,0.1); border: 1px solid #4ECDC4; border-radius: 5px; color: #fff; text-align: center;"></td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 12px;">水瓶蓋</td>
+                                <td style="padding: 12px; text-align: center;"><input type="text" placeholder="量好填這裡" style="width: 120px; padding: 8px; background: rgba(255,255,255,0.1); border: 1px solid #4ECDC4; border-radius: 5px; color: #fff; text-align: center;"></td>
+                                <td style="padding: 12px; text-align: center;"><input type="text" placeholder="量好填這裡" style="width: 120px; padding: 8px; background: rgba(255,255,255,0.1); border: 1px solid #4ECDC4; border-radius: 5px; color: #fff; text-align: center;"></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p style="margin-top: 20px; font-weight: bold; color: #4ECDC4;">📝 你的結論：</p>
+                <textarea placeholder="寫下你發現了什麼..." style="width: 90%; max-width: 700px; height: 80px; padding: 12px; background: rgba(255,255,255,0.05); border: 2px solid #4ECDC4; border-radius: 10px; color: #fff; font-family: Arial, sans-serif; resize: vertical;"></textarea>
+                <div style="margin-top: 20px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
+                    <button class="btn" onclick="location.reload()">🔄 清除記錄</button>
+                    <button class="btn" onclick="goToSlide(25)">⬅ 回到活動選擇</button>
+                </div>
+            </div>
+            <!-- Slide 28 - Design Your Own Clock -->
+            <div class="slide" data-slide="28">
+                <h2>⏰ 設計自己的時鐘</h2>
+                <p style="margin-bottom: 15px; color: #FFD700; font-weight: bold;">設計一個用鐘擺計時的時鐘！</p>
+                <div style="display: flex; gap: 20px; justify-content: center; flex-wrap: wrap; align-items: flex-start;">
+                    <div style="background: rgba(78, 205, 196, 0.1); border: 2px solid #4ECDC4; border-radius: 15px; padding: 20px; width: 300px; height: 350px; display: flex; flex-direction: column; align-items: center; justify-content: center;">
+                        <div style="font-size: 0.9rem; color: #999;">在這裡草圖你的時鐘設計</div>
+                        <canvas id="clockDesignCanvas" style="border: 1px dashed #4ECDC4; border-radius: 10px; background: rgba(0,0,0,0.3); margin-top: 10px; cursor: crosshair; width: 280px; height: 280px;"></canvas>
+                    </div>
+                    <div style="width: 280px;">
+                        <p style="margin-bottom: 15px; font-weight: bold; color: #4ECDC4;">🖍️ 繪圖工具：</p>
+                        <div style="background: rgba(78, 205, 196, 0.1); border: 2px solid #4ECDC4; border-radius: 10px; padding: 15px; margin-bottom: 15px;">
+                            <button class="btn" style="width: 100%; margin-bottom: 8px;" onclick="document.getElementById('clockDesignCanvas').getContext('2d').clearRect(0,0,document.getElementById('clockDesignCanvas').width,document.getElementById('clockDesignCanvas').height)">清除畫布</button>
+                            <div style="font-size: 0.85rem; color: #aaa; text-align: center;">用滑鼠在左邊畫圖</div>
+                        </div>
+                        <p style="margin-top: 20px; margin-bottom: 10px; font-weight: bold; color: #4ECDC4;">❓ 你的時鐘怎麼計時？</p>
+                        <textarea placeholder="說明你的時鐘設計如何利用鐘擺計時..." style="width: 100%; height: 120px; padding: 10px; background: rgba(255,255,255,0.05); border: 2px solid #4ECDC4; border-radius: 10px; color: #fff; font-family: Arial, sans-serif; resize: vertical;"></textarea>
+                    </div>
+                </div>
+                <div style="margin-top: 20px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
+                    <button class="btn" onclick="document.getElementById('clockDesignCanvas').getContext('2d').clearRect(0,0,document.getElementById('clockDesignCanvas').width,document.getElementById('clockDesignCanvas').height)">🔄 清除記錄</button>
+                    <button class="btn" onclick="goToSlide(25)">⬅ 回到活動選擇</button>
+                </div>
+                <script>
+                    (function() {
+                        const canvas = document.getElementById('clockDesignCanvas');
+                        if (canvas) {
+                            const ctx = canvas.getContext('2d');
+                            let isDrawing = false;
+                            
+                            canvas.addEventListener('mousedown', (e) => {
+                                isDrawing = true;
+                                const rect = canvas.getBoundingClientRect();
+                                ctx.beginPath();
+                                ctx.moveTo(e.clientX - rect.left, e.clientY - rect.top);
+                            });
+                            
+                            canvas.addEventListener('mousemove', (e) => {
+                                if (!isDrawing) return;
+                                const rect = canvas.getBoundingClientRect();
+                                ctx.lineTo(e.clientX - rect.left, e.clientY - rect.top);
+                                ctx.strokeStyle = '#4ECDC4';
+                                ctx.lineWidth = 2;
+                                ctx.lineCap = 'round';
+                                ctx.lineJoin = 'round';
+                                ctx.stroke();
+                            });
+                            
+                            canvas.addEventListener('mouseup', () => { isDrawing = false; });
+                            canvas.addEventListener('mouseout', () => { isDrawing = false; });
+                        }
+                    })();
+                </script>
+            </div>
+            <!-- Slide 29 - Draw Pendulum Motion Path -->
+            <div class="slide" data-slide="29">
+                <h2>🎨 畫擺錘運動軌跡</h2>
+                <p style="margin-bottom: 15px; color: #FFD700; font-weight: bold;">點擊擺錘，它會自動搖擺並留下軌跡！</p>
+                <div style="display: flex; justify-content: center; align-items: center; margin-bottom: 20px;">
+                    <div style="background: rgba(78, 205, 196, 0.1); border: 2px solid #4ECDC4; border-radius: 15px; padding: 30px; position: relative; width: 90%; max-width: 500px;">
+                        <canvas id="pendulumTraceCanvas" style="border: 1px solid #4ECDC4; border-radius: 10px; background: rgba(0,0,0,0.3); display: block; margin: 0 auto; cursor: pointer; width: 100%; max-width: 450px; height: 400px;"></canvas>
+                    </div>
+                </div>
+                <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
+                    <button class="btn" onclick="document.getElementById('pendulumTraceCanvas').getContext('2d').clearRect(0,0,document.getElementById('pendulumTraceCanvas').width,document.getElementById('pendulumTraceCanvas').height)">🔄 清除軌跡</button>
+                    <button class="btn" onclick="goToSlide(25)">⬅ 回到活動選擇</button>
+                </div>
+                <script>
+                    (function() {
+                        const canvas = document.getElementById('pendulumTraceCanvas');
+                        if (canvas) {
+                            const ctx = canvas.getContext('2d');
+                            const centerX = canvas.width / 2;
+                            const centerY = canvas.height / 3;
+                            const ropeLength = 80;
+                            let isSwinging = false;
+                            let angle = 0;
+                            let angleVelocity = 0;
+                            
+                            function drawPendulum() {
+                                // Draw rope
+                                const bobX = centerX + ropeLength * Math.sin(angle);
+                                const bobY = centerY + ropeLength * Math.cos(angle);
+                                
+                                ctx.strokeStyle = '#4ECDC4';
+                                ctx.lineWidth = 2;
+                                ctx.beginPath();
+                                ctx.moveTo(centerX, centerY);
+                                ctx.lineTo(bobX, bobY);
+                                ctx.stroke();
+                                
+                                // Draw bob
+                                ctx.fillStyle = '#FFD700';
+                                ctx.beginPath();
+                                ctx.arc(bobX, bobY, 12, 0, Math.PI * 2);
+                                ctx.fill();
+                                
+                                // Draw trace
+                                ctx.fillStyle = 'rgba(78, 205, 196, 0.3)';
+                                ctx.beginPath();
+                                ctx.arc(bobX, bobY, 3, 0, Math.PI * 2);
+                                ctx.fill();
+                            }
+                            
+                            function animate() {
+                                if (!isSwinging) return;
+                                
+                                // Simple harmonic motion
+                                angleVelocity -= 0.03 * Math.sin(angle);
+                                angle += angleVelocity;
+                                
+                                if (Math.abs(angle) > 0.5) {
+                                    drawPendulum();
+                                    requestAnimationFrame(animate);
+                                } else {
+                                    isSwinging = false;
+                                }
+                            }
+                            
+                            canvas.addEventListener('click', (e) => {
+                                if (!isSwinging) {
+                                    isSwinging = true;
+                                    angle = 0.4;
+                                    angleVelocity = 0;
+                                    animate();
+                                }
+                            });
+                            
+                            // Initial draw
+                            angle = 0;
+                            drawPendulum();
+                        }
+                    })();
+                </script>
+            </div>
+        
+        <div class="controls">
+            <button class="nav-btn" onclick="previousSlide()" id="prevBtn">◀ 上一頁</button>
+            <div class="slide-counter"><span id="currentSlide">1</span> / 29</div>
+            <div id="starCounter">⭐ 星星: 0</div>
+            <button class="nav-btn" onclick="nextSlide()" id="nextBtn">下一頁 ▶</button>
+        </div>
+    </div>
+    
+    <div class="teacher-panel" id="teacherPanel">
+        <h2>👨‍🏫 教師面板</h2>
+        <div class="teacher-content" id="teacherContent">
+            <p>按 T 鍵開啟/關閉教師面板</p>
+        </div>
+    </div>
+
+    <script>
+        let currentSlideNum = 1;
+        const totalSlides = 29;
+        
+        let state = {
+            stars: 0,
+            quizzesAnswered: {},
+            examplesRevealed: {},
+            historyRevealed: {},
+            teamsData: [
+                { name: '紅隊', score: 0 },
+                { name: '藍隊', score: 0 },
+                { name: '綠隊', score: 0 }
+            ]
+        };
+
+        const teacherNotes = {
+            1: "課程介紹：歡迎學生進入時間守護者的世界。設定神祕的氛圍。",
+            2: "設定學習目標：修復古老鐘擺並成為時間守護者。",
+            3: "影片：古老機械鐘工作原理。觀察鐘擺與齒輪的關係。",
+            4: "體驗脈搏跳動：讓所有學生找到自己的脈搏，感受規律性。",
+            5: "實驗1演示：等時性 - 擺幅不影響週期。用親身體驗加強記憶。",
+            6: "實驗2演示：長度實驗 - 更長的鐘擺=更長週期。引導學生預測。",
+            7: "公式解釋：T=2π√(L/g)。用簡單語言解釋數學基礎。",
+            8: "圖表分析：直觀展示週期與長度的關係。標記數據點。",
+            9: "競速遊戲：加強理解，增加趣味性。強調短鐘擺為什麼更快。",
+            10: "歷史故事：伽利略在比薩大教堂的發現。激發學生的科學精神。",
+            11: "知識檢驗：第一個測驗。檢查學生對基本概念的理解。",
+            12: "材料清單：列出所有實驗材料。檢查教室準備情況。",
+            13: "組裝步驟1：綁定鉛塊和調整長度。逐步示範，確保安全。",
+            14: "組裝步驟2：試擺和檢查。重點強調安全檢查。",
+            15: "安全規則：非常重要，逐條解釋。讓學生複述以確認理解。",
+            16: "實驗開始倒數：營造期待感。提醒安全規則。",
+            17: "測量步驟說明：詳細解釋計時方法。練習計數。",
+            18: "隊伍排名追蹤：監控各隊進度。記錄成績。",
+            19: "知識檢驗2：驗證學生是否理解實驗結果。",
+            20: "生活應用舉例：展示鐘擺在現實中的用途。鼓勵學生思考。",
+            21: "歷史時刻卡片：介紹鐘擺發展的重要日期和事件。",
+            22: "古代計時師智慧：連接理論與實踐。讚美古人的聰慧。",
+            23: "終極挑戰：最後的考驗。檢查學生是否掌握核心原理。",
+            24: "反思總結：整理所學內容。鼓勵學生分享收穫。",
+            25: "現代應用：展示鐘擺的實用價值。激發興趣。",
+            26: "物理概念總結：強化關鍵概念。為進階課程做準備。",
+            27: "進一步研究：激發學生的深入探索欲望。",
+            28: "成就認可：表揚學生的努力和成績。",
+            29: "課程完結：慶祝完成。表彰時間守護者。"
+        };
+
+        class Particle {
+            constructor(x, y, vx, vy, life, type = 'star') {
+                this.x = x; this.y = y; this.vx = vx; this.vy = vy;
+                this.life = life; this.maxLife = life; this.type = type;
+            }
+            update() {
+                this.x += this.vx; this.y += this.vy; this.vy += 0.2; this.life--;
+            }
+            draw(ctx) {
+                const alpha = this.life / this.maxLife;
+                if (this.type === 'star') {
+                    ctx.fillStyle = `rgba(255, 215, 0, ${alpha})`;
+                    ctx.fillRect(this.x, this.y, 4, 4);
+                } else {
+                    ctx.fillStyle = `rgba(78, 205, 196, ${alpha})`;
+                    ctx.beginPath(); ctx.arc(this.x, this.y, 3, 0, Math.PI * 2); ctx.fill();
+                }
+            }
+        }
+
+        class ParticleSystem {
+            constructor() { this.particles = []; }
+            burst(x, y, count = 20, type = 'star') {
+                for (let i = 0; i < count; i++) {
+                    const angle = (Math.PI * 2 * i) / count;
+                    const speed = 2 + Math.random() * 3;
+                    const vx = Math.cos(angle) * speed;
+                    const vy = Math.sin(angle) * speed;
+                    this.particles.push(new Particle(x, y, vx, vy, 40, type));
+                }
+            }
+            update() {
+                this.particles = this.particles.filter(p => p.life > 0);
+                this.particles.forEach(p => p.update());
+            }
+            draw(ctx) { this.particles.forEach(p => p.draw(ctx)); }
+        }
+
+        let particleSystem = new ParticleSystem();
+
+        function goToSlide(num) {
+            if (num < 1 || num > totalSlides) return;
+            document.querySelectorAll('.slide').forEach(s => s.classList.remove('active'));
+            const slide = document.querySelector(`[data-slide="${num}"]`);
+            if (slide) {
+                slide.classList.add('active');
+                currentSlideNum = num;
+                updateControls();
+                updateTeacherPanel();
+                if (num === 2) setTimeout(() => initWaveCanvas(), 100);
+                if (num === 4) setTimeout(() => initPulseCanvas(), 100);
+                if (num === 5) setTimeout(() => drawIsoInit(), 100);
+                if (num === 6) setTimeout(() => drawLenInit(), 100);
+                if (num === 8) setTimeout(() => drawGraphInit(), 100);
+                if (num === 9) setTimeout(() => initRaceCanvas(), 100);
+                if (num === 10) setTimeout(() => initFoucaultCanvas(), 100);
+                if (num === 18) renderScoreboard();
+                if (num === 20) renderExamplesGrid();
+                if (num === 21) renderHistoryGrid();
+                if (num === 22) setTimeout(() => initEnergyCanvas(), 100);
+                if (num === 29) document.getElementById('finalStars').textContent = state.stars;
+            }
+        }
+
+        function nextSlide() { if (currentSlideNum < totalSlides) goToSlide(currentSlideNum + 1); }
+        function previousSlide() { if (currentSlideNum > 1) goToSlide(currentSlideNum - 1); }
+
+        function updateControls() {
+            document.getElementById('currentSlide').textContent = currentSlideNum;
+            document.getElementById('prevBtn').disabled = currentSlideNum === 1;
+            document.getElementById('nextBtn').disabled = currentSlideNum === totalSlides;
+            document.getElementById('starCounter').textContent = `⭐ 星星: ${state.stars}`;
+        }
+
+        function updateTeacherPanel() {
+            const note = teacherNotes[currentSlideNum] || '無信息';
+            document.getElementById('teacherContent').innerHTML = `<p><strong>幻燈片 ${currentSlideNum}</strong></p><p>${note}</p>`;
+        }
+
+        function checkQuiz(id, element, correct) {
+            if (element.classList.contains('disabled')) return;
+            const parent = element.parentElement;
+            parent.querySelectorAll('.quiz-card').forEach(card => card.classList.add('disabled'));
+            if (correct) {
+                element.style.borderColor = '#FFD700';
+                element.style.backgroundColor = 'rgba(255, 215, 0, 0.2)';
+                state.stars += 3;
+                particleSystem.burst(element.offsetLeft + 100, element.offsetTop + 50, 30, 'star');
+            } else {
+                element.style.borderColor = '#ff6b6b';
+                element.style.backgroundColor = 'rgba(255, 107, 107, 0.2)';
+            }
+            updateControls();
+        }
+
+        function drawIsoInit() {
+            const canvas = document.getElementById('isoCanvas');
+            if (!canvas) return;
+            canvas.width = canvas.offsetWidth;
+            canvas.height = canvas.offsetHeight;
+            drawIso(canvas.width / 2, 30);
+        }
+
+        function drawIso(cx, amp) {
+            const canvas = document.getElementById('isoCanvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.strokeStyle = '#4ECDC4'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.moveTo(cx - 100, 20); ctx.lineTo(cx + 100, 20); ctx.stroke();
+            ctx.fillStyle = '#FFD700'; ctx.beginPath(); ctx.arc(cx, 20, 8, 0, Math.PI * 2); ctx.fill();
+            const angle = (amp * Math.PI / 180) * Math.sin(Date.now() / 500);
+            const len = 150; const x = cx + len * Math.sin(angle); const y = 20 + len * Math.cos(angle);
+            ctx.strokeStyle = '#FFD700'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx, 20); ctx.lineTo(x, y); ctx.stroke();
+            ctx.fillStyle = '#FFD700'; ctx.beginPath(); ctx.arc(x, y, 12, 0, Math.PI * 2); ctx.fill();
+            const cycles = Math.floor(Date.now() / 1000) % 10;
+            ctx.fillStyle = '#4ECDC4'; ctx.font = 'bold 16px Arial'; ctx.textAlign = 'center';
+            ctx.fillText(`擺幅: ${amp}°  |  週期: ${(cycles % 5) + 1}次`, cx, canvas.height - 20);
+            document.getElementById('isoValue').textContent = `擺幅：${amp}°`;
+            requestAnimationFrame(() => drawIso(cx, amp));
+        }
+
+        let lenAnimId = null;
+        function drawLenInit() {
+            const canvas = document.getElementById('lenCanvas');
+            if (!canvas) return;
+            canvas.width = canvas.offsetWidth;
+            canvas.height = canvas.offsetHeight;
+            if (lenAnimId) cancelAnimationFrame(lenAnimId);
+            animateLenCanvas();
+        }
+
+        function animateLenCanvas() {
+            const canvas = document.getElementById('lenCanvas');
+            if (!canvas || currentSlideNum !== 6) { lenAnimId = null; return; }
+            const len = parseInt(document.getElementById('lenSlider').value);
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            const cx = canvas.width / 2;
+            // Draw support bar
+            ctx.strokeStyle = '#4ECDC4'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.moveTo(cx - 60, 20); ctx.lineTo(cx + 60, 20); ctx.stroke();
+            // Calculate pendulum period based on length
+            const period = 2 * Math.PI * Math.sqrt(len / 9.8 / 100);
+            const angle = 25 * Math.PI / 180 * Math.sin(Date.now() / (period * 250));
+            const x = cx + len * Math.sin(angle);
+            const y = 20 + len * Math.cos(angle);
+            // Draw string
+            ctx.strokeStyle = '#FFD700'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(cx, 20); ctx.lineTo(x, y); ctx.stroke();
+            // Draw bob with glow
+            ctx.shadowColor = '#FFD700'; ctx.shadowBlur = 15;
+            ctx.fillStyle = '#FFD700'; ctx.beginPath(); ctx.arc(x, y, 12, 0, Math.PI * 2); ctx.fill();
+            ctx.shadowBlur = 0;
+            // Draw trail arc
+            ctx.strokeStyle = 'rgba(78, 205, 196, 0.3)'; ctx.lineWidth = 1;
+            const arcRadius = len;
+            ctx.beginPath(); ctx.arc(cx, 20, arcRadius, Math.PI/2 - 25*Math.PI/180, Math.PI/2 + 25*Math.PI/180); ctx.stroke();
+            // Labels
+            ctx.fillStyle = '#4ECDC4'; ctx.font = 'bold 16px Arial'; ctx.textAlign = 'center';
+            ctx.fillText(`長度: ${len}px`, cx, canvas.height - 35);
+            ctx.fillText(`週期 ≈ ${period.toFixed(2)} 秒`, cx, canvas.height - 15);
+            document.getElementById('lenValue').textContent = `長度：${len}px (週期≈ ${period.toFixed(2)}秒)`;
+            lenAnimId = requestAnimationFrame(animateLenCanvas);
+        }
+
+        function updateLenCanvas() {
+            // Triggered by slider change — animation loop handles redraw
+        }
+
+        function drawGraphInit() {
+            const canvas = document.getElementById('graphCanvas');
+            if (!canvas) return;
+            canvas.width = canvas.offsetWidth;
+            canvas.height = canvas.offsetHeight;
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.strokeStyle = '#4ECDC4'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(60, 20); ctx.lineTo(60, canvas.height - 60); ctx.lineTo(canvas.width - 20, canvas.height - 60); ctx.stroke();
+            ctx.fillStyle = '#4ECDC4'; ctx.font = 'bold 12px Arial'; ctx.textAlign = 'center';
+            ctx.fillText('長度 (L)', canvas.width - 30, canvas.height - 40);
+            ctx.textAlign = 'right'; ctx.fillText('週期 (T)', 40, 30);
+            ctx.strokeStyle = '#FFD700'; ctx.lineWidth = 3; ctx.beginPath();
+            for (let i = 0; i <= 100; i++) {
+                const l = (i / 100) * 200;
+                const t = 2 * Math.PI * Math.sqrt(l / 9.8);
+                const x = 60 + (i / 100) * (canvas.width - 80);
+                const y = canvas.height - 60 - (t / 8) * (canvas.height - 100);
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+            ctx.fillStyle = '#FFD700';
+            for (let i = 0; i <= 4; i++) {
+                const l = (i / 4) * 200;
+                const t = 2 * Math.PI * Math.sqrt(l / 9.8);
+                const x = 60 + (i / 4) * (canvas.width - 80);
+                const y = canvas.height - 60 - (t / 8) * (canvas.height - 100);
+                ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fill();
+            }
+        }
+
+        function initRaceCanvas() {
+            const canvas = document.getElementById('raceCanvas');
+            if (canvas) { canvas.width = canvas.offsetWidth; canvas.height = canvas.offsetHeight; }
+        }
+
+        function startRace() {
+            const canvas = document.getElementById('raceCanvas');
+            if (!canvas) return;
+            canvas.width = canvas.offsetWidth;
+            canvas.height = canvas.offsetHeight;
+            const ctx = canvas.getContext('2d');
+            let time = 0; let p1Complete = false, p2Complete = false; let winner = null;
+            function animate() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                time += 0.05;
+                const len1 = 120; const period1 = 2 * Math.PI * Math.sqrt(len1 / 9.8 / 100) * 500;
+                const angle1 = 25 * Math.PI / 180 * Math.sin((time * Math.PI * 2) / period1);
+                const x1 = 120 + 80 * Math.sin(angle1); const y1 = 80 + len1 * Math.cos(angle1);
+                ctx.strokeStyle = '#4ECDC4'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(120, 50); ctx.lineTo(x1, y1); ctx.stroke();
+                ctx.fillStyle = '#FFD700'; ctx.beginPath(); ctx.arc(x1, y1, 10, 0, Math.PI * 2); ctx.fill();
+                const len2 = 70; const period2 = 2 * Math.PI * Math.sqrt(len2 / 9.8 / 100) * 500;
+                const angle2 = 25 * Math.PI / 180 * Math.sin((time * Math.PI * 2) / period2);
+                const x2 = 350 + 80 * Math.sin(angle2); const y2 = 80 + len2 * Math.cos(angle2);
+                ctx.strokeStyle = '#4ECDC4'; ctx.beginPath(); ctx.moveTo(350, 50); ctx.lineTo(x2, y2); ctx.stroke();
+                ctx.fillStyle = '#FFD700'; ctx.beginPath(); ctx.arc(x2, y2, 10, 0, Math.PI * 2); ctx.fill();
+                const count1 = Math.floor((time * Math.PI * 2 / period1) / 2);
+                const count2 = Math.floor((time * Math.PI * 2 / period2) / 2);
+                ctx.fillStyle = '#4ECDC4'; ctx.font = 'bold 16px Arial'; ctx.textAlign = 'center';
+                ctx.fillText(`長鐘擺: ${count1}次`, 120, 250); ctx.fillText(`短鐘擺: ${count2}次`, 350, 250);
+                if (count2 >= 10 && !p2Complete && !winner) {
+                    p2Complete = true; winner = '短鐘擺'; state.stars += 2; updateControls();
+                }
+                if (winner) {
+                    ctx.fillStyle = '#FFD700'; ctx.font = 'bold 24px Arial';
+                    ctx.fillText('🎉 ' + winner + '贏了!', canvas.width / 2, canvas.height - 30);
+                }
+                if (time < 40) requestAnimationFrame(animate);
+            }
+            animate();
+        }
+
+        function initWaveCanvas() {
+            const canvas = document.getElementById('waveCanvas');
+            if (!canvas) return;
+            canvas.width = canvas.offsetWidth;
+            canvas.height = canvas.offsetHeight;
+            let time = 0;
+            function animateWave() {
+                const ctx = canvas.getContext('2d');
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                time += 0.03;
+                const numPendulums = 8;
+                const spacing = canvas.width / (numPendulums + 1);
+                ctx.strokeStyle = '#4ECDC4'; ctx.lineWidth = 2;
+                for (let i = 0; i < numPendulums; i++) {
+                    const x = spacing * (i + 1);
+                    const len = 80 + i * 5;
+                    const freq = 0.5 + i * 0.08;
+                    const angle = 20 * Math.PI / 180 * Math.sin(time * freq);
+                    const px = x + len * Math.sin(angle);
+                    const py = 30 + len * Math.cos(angle);
+                    ctx.beginPath(); ctx.moveTo(x, 30); ctx.lineTo(px, py); ctx.stroke();
+                    ctx.fillStyle = '#FFD700'; ctx.beginPath(); ctx.arc(px, py, 6, 0, Math.PI * 2); ctx.fill();
+                }
+                requestAnimationFrame(animateWave);
+            }
+            animateWave();
+        }
+
+        function initPulseCanvas() {
+            const canvas = document.getElementById('pulseCanvas');
+            if (!canvas) return;
+            canvas.width = canvas.offsetWidth;
+            canvas.height = canvas.offsetHeight;
+            let time = 0;
+            function animatePulse() {
+                const ctx = canvas.getContext('2d');
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                time += 0.02;
+                const beatPhase = (time * 2) % (Math.PI * 2);
+                const pulse = Math.abs(Math.sin(beatPhase));
+                ctx.strokeStyle = '#4ECDC4'; ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.arc(canvas.width / 2, canvas.height / 2, 40 + pulse * 20, 0, Math.PI * 2); ctx.stroke();
+                ctx.fillStyle = `rgba(78, 205, 196, ${0.2 + pulse * 0.3})`;
+                ctx.beginPath(); ctx.arc(canvas.width / 2, canvas.height / 2, 40 + pulse * 20, 0, Math.PI * 2); ctx.fill();
+                const bpm = 72;
+                const beatCount = Math.floor((time * bpm) / 60);
+                ctx.fillStyle = '#FFD700'; ctx.font = 'bold 24px Arial'; ctx.textAlign = 'center';
+                ctx.fillText('💓 ' + beatCount, canvas.width / 2, canvas.height - 30);
+                requestAnimationFrame(animatePulse);
+            }
+            animatePulse();
+        }
+
+        function initFoucaultCanvas() {
+            const canvas = document.getElementById('foucaultCanvas');
+            if (!canvas) return;
+            canvas.width = canvas.offsetWidth;
+            canvas.height = canvas.offsetHeight;
+            let time = 0;
+            function animateFoucault() {
+                const ctx = canvas.getContext('2d');
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                time += 0.02;
+                const cx = canvas.width / 2;
+                const cy = canvas.height / 2;
+                const baseAngle = time * 0.2;
+                const swingAngle = 30 * Math.PI / 180 * Math.sin(time);
+                const len = 100;
+                const px = cx + len * Math.sin(swingAngle) * Math.cos(baseAngle);
+                const py = cy + len * Math.sin(swingAngle) * Math.sin(baseAngle);
+                ctx.strokeStyle = '#4ECDC4'; ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.moveTo(cx, cy - 80); ctx.lineTo(px, py); ctx.stroke();
+                ctx.fillStyle = '#FFD700'; ctx.beginPath(); ctx.arc(px, py, 8, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = 'rgba(78, 205, 196, 0.3)'; ctx.lineWidth = 1;
+                ctx.beginPath(); ctx.arc(cx, cy, 100, 0, Math.PI * 2); ctx.stroke();
+                ctx.fillStyle = '#4ECDC4'; ctx.font = 'bold 14px Arial'; ctx.textAlign = 'center';
+                ctx.fillText('傅科擺 - 證明地球自轉', cx, canvas.height - 20);
+                requestAnimationFrame(animateFoucault);
+            }
+            animateFoucault();
+        }
+
+        function initEnergyCanvas() {
+            const canvas = document.getElementById('energyCanvas');
+            if (!canvas) return;
+            canvas.width = canvas.offsetWidth;
+            canvas.height = canvas.offsetHeight;
+            let time = 0;
+            function animateEnergy() {
+                const ctx = canvas.getContext('2d');
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                time += 0.02;
+                const phase = Math.sin(time);
+                const potentialEnergy = 0.5 + 0.5 * Math.abs(phase);
+                const kineticEnergy = 0.5 - 0.5 * Math.abs(phase);
+                const barWidth = 80;
+                const barX1 = canvas.width / 4 - barWidth / 2;
+                const barX2 = 3 * canvas.width / 4 - barWidth / 2;
+                ctx.fillStyle = '#FFD700'; ctx.fillRect(barX1, canvas.height / 2 - potentialEnergy * 80, barWidth, potentialEnergy * 80);
+                ctx.strokeStyle = '#FFD700'; ctx.lineWidth = 2; ctx.strokeRect(barX1, canvas.height / 2 - 80, barWidth, 80);
+                ctx.fillStyle = '#4ECDC4'; ctx.fillRect(barX2, canvas.height / 2 - kineticEnergy * 80, barWidth, kineticEnergy * 80);
+                ctx.strokeStyle = '#4ECDC4'; ctx.lineWidth = 2; ctx.strokeRect(barX2, canvas.height / 2 - 80, barWidth, 80);
+                ctx.fillStyle = '#FFD700'; ctx.font = 'bold 12px Arial'; ctx.textAlign = 'center';
+                ctx.fillText('勢能', barX1 + barWidth / 2, canvas.height / 2 + 25);
+                ctx.fillStyle = '#4ECDC4'; ctx.fillText('動能', barX2 + barWidth / 2, canvas.height / 2 + 25);
+                ctx.fillStyle = '#e0e0e0'; ctx.font = 'bold 14px Arial';
+                ctx.fillText('能量守恆', canvas.width / 2, 30);
+                requestAnimationFrame(animateEnergy);
+            }
+            animateEnergy();
+        }
+
+        function startMission() {
+            let count = 3; const display = document.getElementById('countdownDisplay');
+            function countdown() {
+                if (count > 0) {
+                    display.innerHTML = `<div class="countdown">${count}</div>`;
+                    count--; setTimeout(countdown, 1000);
+                } else {
+                    display.innerHTML = '<div class="countdown" style="color: #FFD700;">🚀 開始!</div>';
+                    state.stars++; updateControls();
+                }
+            }
+            countdown();
+        }
+
+        function addTeam(name, idx) {
+            if (idx >= 0 && idx < state.teamsData.length) {
+                state.teamsData[idx].score += Math.floor(Math.random() * 20) + 10;
+            }
+            renderScoreboard();
+        }
+
+        function addScore(idx) {
+            if (idx >= 0 && idx < state.teamsData.length) {
+                state.teamsData[idx].score += 5;
+                state.stars++;
+                updateControls();
+            }
+            renderScoreboard();
+        }
+
+        function renderScoreboard() {
+            const container = document.getElementById('scoreboardContent');
+            container.innerHTML = state.teamsData.map((team, i) => `
+                <div class="team-row">
+                    <div class="team-name">${team.name}</div>
+                    <div class="team-score">${team.score} 分</div>
+                    <button class="btn team-btn" onclick="addScore(${i})">+加分</button>
+                </div>
+            `).join('');
+        }
+
+        function renderExamplesGrid() {
+            const examples = [
+                { title: '⏰ 鐘錶', desc: '機械鐘用鐘擺保持精確時間' },
+                { title: '🏛️ 教堂吊燈', desc: '伽利略在這裡發現等時性' },
+                { title: '🔬 地震儀', desc: '測量地球的振動' },
+                { title: '🎵 節拍器', desc: '幫助音樂家保持節奏' },
+                { title: '🎪 遊樂園秋千', desc: '秋千的搖晃正是鐘擺運動' },
+                { title: '🧬 生物學應用', desc: '心臟跳動的規律性' }
+            ];
+            const grid = document.getElementById('examplesGrid');
+            grid.innerHTML = examples.map((ex, i) => `
+                <div class="card" onclick="revealEx(${i})">
+                    <p style="font-size: 2rem; margin: 0;">${ex.title}</p>
+                    <p id="ex${i}" style="display: none; font-size: 0.95rem; color: #e0e0e0; margin: 0;">${ex.desc}</p>
+                </div>
+            `).join('');
+        }
+
+        function renderHistoryGrid() {
+            const history = [
+                { date: '1581年', event: '伽利略發現鐘擺的等時性' },
+                { date: '1657年', event: '惠更斯發明第一個擺鐘' },
+                { date: '1851年', event: '傅科展示鐘擺證明地球自轉' },
+                { date: '20世紀', event: '精密鐘擺用於計時和科學' }
+            ];
+            const grid = document.getElementById('historyGrid');
+            grid.innerHTML = history.map((h, i) => `
+                <div class="card" onclick="revealHist(${i})">
+                    <p style="color: #FFD700; font-size: 1.2rem; margin: 0;">${h.date}</p>
+                    <p id="hist${i}" style="display: none; color: #e0e0e0; font-size: 0.95rem; margin: 0;">${h.event}</p>
+                </div>
+            `).join('');
+        }
+
+        function revealEx(i) {
+            const el = document.getElementById(`ex${i}`);
+            if (el) {
+                el.style.display = el.style.display === 'none' ? 'block' : 'none';
+                const card = el.parentElement;
+                card.classList.toggle('revealed');
+                if (el.style.display === 'block') { state.stars += 1; updateControls(); }
+            }
+        }
+
+        function revealHist(i) {
+            const el = document.getElementById(`hist${i}`);
+            if (el) {
+                el.style.display = el.style.display === 'none' ? 'block' : 'none';
+                const card = el.parentElement;
+                card.classList.toggle('revealed');
+                if (el.style.display === 'block') { state.stars += 1; updateControls(); }
+            }
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft') previousSlide();
+            if (e.key === 'ArrowRight') nextSlide();
+            if (e.key.toLowerCase() === 't') {
+                document.getElementById('teacherPanel').classList.toggle('active');
+            }
+        });
+
+        function initStarfield() {
+            const starfield = document.getElementById('starfield');
+            for (let i = 0; i < 100; i++) {
+                const star = document.createElement('div');
+                star.className = 'star';
+                star.style.width = Math.random() * 3 + 'px';
+                star.style.height = star.style.width;
+                star.style.left = Math.random() * 100 + '%';
+                star.style.top = Math.random() * 100 + '%';
+                star.style.animation = `twinkle ${2 + Math.random() * 3}s ease-in-out infinite`;
+                star.style.animationDelay = Math.random() * 3 + 's';
+                starfield.appendChild(star);
+            }
+        }
+
+        const style = document.createElement('style');
+        style.innerHTML = `@keyframes twinkle { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }`;
+        document.head.appendChild(style);
+
+        window.addEventListener('load', () => {
+            initStarfield();
+            goToSlide(1);
+            renderScoreboard();
+            renderExamplesGrid();
+            renderHistoryGrid();
+        });
+
+        setInterval(() => { particleSystem.update(); }, 30);
+    </script>
+</body>
+</html>

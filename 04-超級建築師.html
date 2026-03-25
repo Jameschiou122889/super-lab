@@ -1,0 +1,1932 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>超級建築師 - 互動教學簡報</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: "微軟正黑體", "Microsoft JhengHei", Arial, sans-serif;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+      color: #e0e0e0;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    #starfieldCanvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    #particleCanvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    #slideContainer {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 10;
+    }
+
+    .slide {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      top: 0;
+      left: 0;
+      opacity: 0;
+      transition: opacity 0.5s ease-in-out;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      pointer-events: none;
+    }
+
+    .slide.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .slide.prev {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .slide-content {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      width: 90%;
+      max-width: 1200px;
+      height: 85%;
+      padding: 40px;
+      text-align: center;
+      background: rgba(20, 20, 40, 0.85);
+      border-radius: 20px;
+      border: 2px solid #E67E22;
+      box-shadow: 0 8px 32px rgba(230, 126, 34, 0.3);
+      overflow-y: auto;
+    }
+
+    .slide-title {
+      font-size: 64px;
+      font-weight: bold;
+      color: #FFD700;
+      margin-bottom: 30px;
+      text-shadow: 0 0 20px rgba(255, 215, 0, 0.5);
+    }
+
+    .slide-subtitle {
+      font-size: 28px;
+      color: #E67E22;
+      margin-bottom: 20px;
+    }
+
+    .slide-text {
+      font-size: 20px;
+      color: #e0e0e0;
+      line-height: 1.6;
+      margin: 20px 0;
+    }
+
+    .btn {
+      background: linear-gradient(135deg, #E67E22 0%, #d35400 100%);
+      border: none;
+      color: white;
+      padding: 15px 40px;
+      font-size: 20px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.3s;
+      margin: 10px;
+      font-weight: bold;
+      box-shadow: 0 4px 15px rgba(230, 126, 34, 0.4);
+    }
+
+    .btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(230, 126, 34, 0.6);
+      background: linear-gradient(135deg, #d35400 0%, #c23000 100%);
+    }
+
+    .btn:active {
+      transform: translateY(0);
+    }
+
+    .btn-small {
+      padding: 10px 25px;
+      font-size: 16px;
+    }
+
+    #navBar {
+      position: fixed;
+      bottom: 30px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      z-index: 20;
+      background: rgba(20, 20, 40, 0.9);
+      padding: 15px 30px;
+      border-radius: 50px;
+      border: 2px solid #E67E22;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+    }
+
+    .nav-btn {
+      background: #E67E22;
+      border: none;
+      color: white;
+      padding: 10px 20px;
+      border-radius: 5px;
+      cursor: pointer;
+      font-size: 16px;
+      font-weight: bold;
+      transition: all 0.3s;
+    }
+
+    .nav-btn:hover {
+      background: #d35400;
+      transform: scale(1.1);
+    }
+
+    .nav-btn:disabled {
+      background: #666;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .dot-container {
+      display: flex;
+      gap: 8px;
+      margin: 0 10px;
+    }
+
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #555;
+      cursor: pointer;
+      transition: all 0.3s;
+      border: 2px solid transparent;
+    }
+
+    .dot.active {
+      background: #FFD700;
+      border-color: #E67E22;
+      transform: scale(1.3);
+      box-shadow: 0 0 10px #FFD700;
+    }
+
+    .nav-hint {
+      font-size: 12px;
+      color: #888;
+      margin-left: 10px;
+    }
+
+    #starCounter {
+      position: fixed;
+      top: 30px;
+      right: 30px;
+      font-size: 28px;
+      color: #FFD700;
+      font-weight: bold;
+      z-index: 15;
+      background: rgba(20, 20, 40, 0.9);
+      padding: 15px 25px;
+      border-radius: 10px;
+      border: 2px solid #E67E22;
+      box-shadow: 0 4px 15px rgba(230, 126, 34, 0.3);
+      text-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
+    }
+
+    #teacherPanel {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: auto;
+      max-height: 0;
+      background: rgba(20, 20, 40, 0.95);
+      border-bottom: 3px solid #E67E22;
+      padding: 0 30px;
+      overflow-y: auto;
+      max-height: 0;
+      transition: max-height 0.3s ease-out;
+      z-index: 25;
+    }
+
+    #teacherPanel.visible {
+      max-height: 400px;
+      padding: 30px;
+    }
+
+    .teacher-note-title {
+      color: #FFD700;
+      font-size: 20px;
+      font-weight: bold;
+      margin-bottom: 10px;
+    }
+
+    .teacher-note-content {
+      color: #e0e0e0;
+      font-size: 16px;
+      line-height: 1.6;
+    }
+
+    .close-teacher {
+      position: absolute;
+      top: 10px;
+      right: 20px;
+      background: #E67E22;
+      border: none;
+      color: white;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 20px;
+      font-weight: bold;
+    }
+
+    .close-teacher:hover {
+      background: #d35400;
+    }
+
+    .quiz-container {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 20px;
+      margin: 30px 0;
+    }
+
+    .quiz-card {
+      background: rgba(230, 126, 34, 0.1);
+      border: 2px solid #E67E22;
+      border-radius: 10px;
+      padding: 20px;
+      cursor: pointer;
+      transition: all 0.3s;
+      font-size: 18px;
+      color: #e0e0e0;
+    }
+
+    .quiz-card:hover {
+      background: rgba(230, 126, 34, 0.2);
+      transform: translateY(-5px);
+      box-shadow: 0 5px 20px rgba(230, 126, 34, 0.3);
+    }
+
+    .quiz-card.correct {
+      background: rgba(76, 175, 80, 0.3);
+      border-color: #4cb050;
+      color: #4cb050;
+    }
+
+    .quiz-card.wrong {
+      background: rgba(244, 67, 54, 0.3);
+      border-color: #f44336;
+      color: #f44336;
+    }
+
+    .badge {
+      display: inline-block;
+      width: 100px;
+      height: 100px;
+      border-radius: 50%;
+      margin: 10px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-size: 40px;
+      border: 3px solid;
+      background: rgba(230, 126, 34, 0.2);
+      border-color: #E67E22;
+      transition: all 0.3s;
+    }
+
+    .badge.unlocked {
+      background: rgba(255, 215, 0, 0.3);
+      border-color: #FFD700;
+      box-shadow: 0 0 20px rgba(255, 215, 0, 0.5);
+      transform: scale(1.1);
+    }
+
+    .badge.locked {
+      opacity: 0.5;
+      filter: grayscale(100%);
+    }
+
+    .video-container {
+      width: 100%;
+      max-width: 600px;
+      aspect-ratio: 16 / 9;
+      margin: 20px 0;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 2px solid #E67E22;
+    }
+
+    .video-container iframe {
+      width: 100%;
+      height: 100%;
+      border: none;
+    }
+
+    .info-card {
+      background: rgba(230, 126, 34, 0.15);
+      border: 2px solid #E67E22;
+      border-radius: 10px;
+      padding: 20px;
+      margin: 15px 0;
+      cursor: pointer;
+      transition: all 0.3s;
+      font-size: 18px;
+      color: #e0e0e0;
+    }
+
+    .info-card:hover {
+      background: rgba(230, 126, 34, 0.25);
+      transform: translateX(10px);
+      box-shadow: 0 5px 20px rgba(230, 126, 34, 0.3);
+    }
+
+    .info-card-title {
+      font-weight: bold;
+      color: #FFD700;
+      margin-bottom: 10px;
+      font-size: 20px;
+    }
+
+    .info-card-content {
+      font-size: 16px;
+      color: #c0c0c0;
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.3s;
+    }
+
+    .info-card.expanded .info-card-content {
+      max-height: 200px;
+    }
+
+    .safety-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 15px;
+      margin: 10px 0;
+      border-radius: 10px;
+      background: rgba(230, 126, 34, 0.1);
+      border: 2px solid #E67E22;
+      font-size: 18px;
+      color: #e0e0e0;
+    }
+
+    .safety-row.warning {
+      border-color: #ff6b6b;
+      background: rgba(255, 107, 107, 0.1);
+    }
+
+    .safety-row.safe {
+      border-color: #4cb050;
+      background: rgba(76, 175, 80, 0.1);
+    }
+
+    .team-scoreboard {
+      width: 100%;
+      max-width: 800px;
+      margin: 20px auto;
+      border-collapse: collapse;
+      border: 2px solid #E67E22;
+      border-radius: 10px;
+      overflow: hidden;
+      background: rgba(230, 126, 34, 0.1);
+    }
+
+    .team-scoreboard th {
+      background: #E67E22;
+      color: white;
+      padding: 15px;
+      text-align: left;
+      font-size: 18px;
+      font-weight: bold;
+    }
+
+    .team-scoreboard td {
+      padding: 15px;
+      border-bottom: 1px solid #E67E22;
+      color: #e0e0e0;
+      font-size: 16px;
+    }
+
+    .team-scoreboard tr:last-child td {
+      border-bottom: none;
+    }
+
+    .team-scoreboard .score-btn {
+      background: #E67E22;
+      border: none;
+      color: white;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 20px;
+      font-weight: bold;
+      transition: all 0.3s;
+    }
+
+    .team-scoreboard .score-btn:hover {
+      background: #d35400;
+      transform: scale(1.1);
+    }
+
+    .discussion-card {
+      background: rgba(230, 126, 34, 0.15);
+      border: 2px solid #E67E22;
+      border-radius: 10px;
+      padding: 20px;
+      margin: 15px auto;
+      cursor: pointer;
+      transition: all 0.3s;
+      font-size: 18px;
+      color: #e0e0e0;
+      max-width: 500px;
+    }
+
+    .discussion-card:hover {
+      background: rgba(230, 126, 34, 0.25);
+      transform: scale(1.05);
+      box-shadow: 0 5px 20px rgba(230, 126, 34, 0.3);
+    }
+
+    .progress-bar {
+      width: 100%;
+      max-width: 600px;
+      height: 30px;
+      background: rgba(100, 100, 100, 0.3);
+      border: 2px solid #E67E22;
+      border-radius: 15px;
+      overflow: hidden;
+      margin: 20px 0;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #E67E22 0%, #FFD700 100%);
+      transition: width 0.3s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-weight: bold;
+      font-size: 14px;
+    }
+
+    .countdown-timer {
+      font-size: 72px;
+      font-weight: bold;
+      color: #FFD700;
+      margin: 30px 0;
+      text-shadow: 0 0 30px rgba(255, 215, 0, 0.8);
+      font-family: 'Courier New', monospace;
+    }
+
+    .experiment-table {
+      width: 100%;
+      max-width: 900px;
+      margin: 20px auto;
+      border-collapse: collapse;
+      border: 2px solid #E67E22;
+      border-radius: 10px;
+      overflow: hidden;
+      background: rgba(230, 126, 34, 0.05);
+    }
+
+    .experiment-table th {
+      background: #E67E22;
+      color: white;
+      padding: 15px;
+      text-align: left;
+      font-size: 16px;
+      font-weight: bold;
+    }
+
+    .experiment-table td {
+      padding: 15px;
+      border-bottom: 1px solid #E67E22;
+      color: #e0e0e0;
+      font-size: 15px;
+    }
+
+    .experiment-table input {
+      width: 100%;
+      padding: 8px;
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid #E67E22;
+      border-radius: 5px;
+      color: #e0e0e0;
+      font-size: 14px;
+    }
+
+    .experiment-table input::placeholder {
+      color: #888;
+    }
+
+    .experiment-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .canvas-wrapper {
+      width: 100%;
+      max-width: 800px;
+      height: 400px;
+      background: rgba(0, 0, 0, 0.4);
+      border: 2px solid #E67E22;
+      border-radius: 10px;
+      margin: 20px 0;
+      overflow: hidden;
+    }
+
+    .canvas-wrapper canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .slider-container {
+      margin: 20px 0;
+      width: 100%;
+      max-width: 500px;
+    }
+
+    .slider {
+      width: 100%;
+      height: 8px;
+      border-radius: 5px;
+      background: #E67E22;
+      outline: none;
+      -webkit-appearance: none;
+    }
+
+    .slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 25px;
+      height: 25px;
+      border-radius: 50%;
+      background: #FFD700;
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
+    }
+
+    .slider::-moz-range-thumb {
+      width: 25px;
+      height: 25px;
+      border-radius: 50%;
+      background: #FFD700;
+      cursor: pointer;
+      border: none;
+      box-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
+    }
+
+    .grid-canvas {
+      width: 100%;
+      height: 300px;
+      background: rgba(0, 0, 0, 0.3);
+      border: 2px dashed #E67E22;
+      border-radius: 10px;
+      margin: 20px 0;
+    }
+
+    .activity-button {
+      background: linear-gradient(135deg, #E67E22 0%, #d35400 100%);
+      border: none;
+      color: white;
+      padding: 20px 40px;
+      font-size: 24px;
+      border-radius: 10px;
+      cursor: pointer;
+      margin: 15px;
+      transition: all 0.3s;
+      box-shadow: 0 4px 15px rgba(230, 126, 34, 0.4);
+      font-weight: bold;
+    }
+
+    .activity-button:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 6px 25px rgba(230, 126, 34, 0.6);
+      background: linear-gradient(135deg, #d35400 0%, #c23000 100%);
+    }
+
+    .activity-button:active {
+      transform: translateY(0);
+    }
+
+    .return-btn {
+      background: #666;
+      margin-top: 30px;
+    }
+
+    .return-btn:hover {
+      background: #777;
+    }
+
+    #slideTemplates {
+      display: none;
+    }
+
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: rgba(100, 100, 100, 0.1);
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: #E67E22;
+      border-radius: 4px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: #d35400;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="starfieldCanvas"></canvas>
+  <canvas id="particleCanvas"></canvas>
+  <div id="slideContainer"></div>
+  <div id="starCounter">⭐ 0 分</div>
+  <div id="navBar">
+    <button class="nav-btn" id="prevBtn">◀ 上一頁</button>
+    <div class="dot-container" id="dotContainer"></div>
+    <button class="nav-btn" id="nextBtn">下一頁 ▶</button>
+    <span class="nav-hint">按 T 查看教師筆記 | ← → 鍵導航</span>
+  </div>
+  <div id="teacherPanel">
+    <button class="close-teacher" onclick="toggleTeacherPanel()">×</button>
+    <div class="teacher-note-title">教師筆記</div>
+    <div class="teacher-note-content" id="teacherNoteContent"></div>
+  </div>
+
+  <div id="slideTemplates" style="display:none;">
+    <!-- Slide 1: Cover -->
+    <div class="slide" data-slide="1">
+      <div class="slide-content">
+        <div style="font-size: 120px; margin-bottom: 30px;">🏗️</div>
+        <div class="slide-title">超級建築師</div>
+        <div class="slide-subtitle">超能實驗室 ─ 第四課</div>
+        <div class="slide-text" style="margin: 40px 0;">學習建築穩定的秘密，挑戰堆疊最高的塔樓！</div>
+        <button class="btn" id="startBtn" onclick="nextSlide()">開始任務 ▶</button>
+      </div>
+    </div>
+
+    <!-- Slide 2: Mission Brief -->
+    <div class="slide" data-slide="2">
+      <div class="slide-content">
+        <div class="slide-title">🎯 任務簡報</div>
+        <div class="countdown-timer" id="countdown" style="display:none;"></div>
+        <div class="slide-text" style="margin: 30px 0;">
+          <strong>了解建築穩定的秘密</strong><br>
+          設計並堆出最高的塔樓，確保它不會倒！
+        </div>
+        <div style="margin: 30px 0;">
+          <strong style="color: #FFD700;">🏆 今日成就：</strong>
+        </div>
+        <div style="display: flex; justify-content: center; flex-wrap: wrap;">
+          <div class="badge locked" title="穩定大師">⚖️</div>
+          <div class="badge locked" title="高塔挑戰">🌟</div>
+          <div class="badge locked" title="安全衛士">🛡️</div>
+          <div class="badge locked" title="設計師">📐</div>
+          <div class="badge locked" title="工程師">🔧</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 3: YouTube Video -->
+    <div class="slide" data-slide="3">
+      <div class="slide-content">
+        <div class="slide-title">📹 古代建築的智慧</div>
+        <div class="video-container">
+          <iframe width="560" height="315" src="https://www.youtube.com/embed/FMXEm1ddd4U" title="Ancient Egyptian Engineering" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+        </div>
+        <button class="btn btn-small" onclick="nextSlide()">看完了！ ✓</button>
+      </div>
+    </div>
+
+    <!-- Slide 4: World Wonders -->
+    <div class="slide" data-slide="4">
+      <div class="slide-content">
+        <div class="slide-title">🌍 世界建築奇跡</div>
+        <div class="info-card" onclick="toggleInfoCard(this)">
+          <div class="info-card-title">🔺 金字塔</div>
+          <div class="info-card-content">已有4500年歷史，仍然屹立不倒。寬大的底座和三角形設計讓它超級穩定！</div>
+        </div>
+        <div class="info-card" onclick="toggleInfoCard(this)">
+          <div class="info-card-title">🏛️ 比薩斜塔</div>
+          <div class="info-card-content">雖然傾斜，但幾百年來都沒有倒塌。重心設計讓它即使歪斜也能站立！</div>
+        </div>
+        <div class="info-card" onclick="toggleInfoCard(this)">
+          <div class="info-card-title">🏮 中國寶塔</div>
+          <div class="info-card-content">又高又穩，因為逐層縮小的設計。上面輕、下面重=穩定！</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 5: Quiz - Stability Secret -->
+    <div class="slide" data-slide="5">
+      <div class="slide-content">
+        <div class="slide-title">❓ 建築為什麼不會倒？</div>
+        <div class="slide-text">選擇正確答案</div>
+        <div class="quiz-container">
+          <div class="quiz-card" onclick="checkQuiz(this, false)">🤖 膠水黏住</div>
+          <div class="quiz-card" onclick="checkQuiz(this, true)">⚖️ 重心平衡</div>
+          <div class="quiz-card" onclick="checkQuiz(this, false)">✨ 魔法</div>
+          <div class="quiz-card" onclick="checkQuiz(this, false)">📦 很重</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 6: Balance Demo Canvas -->
+    <div class="slide" data-slide="6">
+      <div class="slide-content">
+        <div class="slide-title">⚖️ 什麼是重心？</div>
+        <div class="canvas-wrapper">
+          <canvas id="balanceCanvas"></canvas>
+        </div>
+        <div class="slider-container">
+          <label>移動支持點：</label>
+          <input type="range" id="balanceSlider" class="slider" min="0" max="100" value="50">
+        </div>
+        <div class="slide-text">支持點在重心正下方時最穩定。左右偏離會傾斜！</div>
+      </div>
+    </div>
+
+    <!-- Slide 7: Stability Comparison Canvas -->
+    <div class="slide" data-slide="7">
+      <div class="slide-content">
+        <div class="slide-title">🏗️ 穩定 vs 不穩定</div>
+        <div class="canvas-wrapper">
+          <canvas id="stabilityCanvas"></canvas>
+        </div>
+        <button class="btn btn-small" onclick="shakeStructures()">搖一搖 👋</button>
+        <div class="slide-text">左邊寬底座很穩定，右邊窄塔樓搖搖欲墜！</div>
+      </div>
+    </div>
+
+    <!-- Slide 8: Shape and Stability Quiz -->
+    <div class="slide" data-slide="8">
+      <div class="slide-content">
+        <div class="slide-title">❓ 哪個最穩定？</div>
+        <div class="quiz-container">
+          <div class="quiz-card" onclick="checkQuiz(this, true)">🔺 金字塔形</div>
+          <div class="quiz-card" onclick="checkQuiz(this, false)">⭕ 圓筒形</div>
+          <div class="quiz-card" onclick="checkQuiz(this, false)">🔻 倒三角形</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 9: Block Stacking Canvas -->
+    <div class="slide" data-slide="9">
+      <div class="slide-content">
+        <div class="slide-title">🧱 建築師挑戰</div>
+        <div class="canvas-wrapper">
+          <canvas id="blockStackingCanvas"></canvas>
+        </div>
+        <div style="margin: 20px 0;">
+          <button class="btn btn-small" onclick="resetBlockStacking()">重置 🔄</button>
+        </div>
+        <div class="slide-text">紅點是重心。拖動積木堆疊，讓重心在底座內才穩定！</div>
+      </div>
+    </div>
+
+    <!-- Slide 10: Load Testing Canvas -->
+    <div class="slide" data-slide="10">
+      <div class="slide-content">
+        <div class="slide-title">⚙️ 載重測試</div>
+        <div class="canvas-wrapper">
+          <canvas id="loadTestCanvas"></canvas>
+        </div>
+        <div class="slider-container">
+          <label>增加重量：</label>
+          <input type="range" id="loadSlider" class="slider" min="0" max="100" value="0">
+        </div>
+        <div class="slide-text">綠色→黃色→紅色→崩潰！結構的承重能力有限。</div>
+      </div>
+    </div>
+
+    <!-- Slide 11: Real-World Stability -->
+    <div class="slide" data-slide="11">
+      <div class="slide-content">
+        <div class="slide-title">🌎 生活中的穩定設計</div>
+        <div class="slide-text">穩定的東西都有寬底座！</div>
+        <div class="info-card" onclick="toggleInfoCard(this)">
+          <div class="info-card-title">☕ 杯子</div>
+          <div class="info-card-content">底座寬，很難倒。但細長的杯子容易被推倒。</div>
+        </div>
+        <div class="info-card" onclick="toggleInfoCard(this)">
+          <div class="info-card-title">🔦 燈塔</div>
+          <div class="info-card-content">下寬上窄，即使狂風也站得穩穩的。</div>
+        </div>
+        <div class="info-card" onclick="toggleInfoCard(this)">
+          <div class="info-card-title">⛺ 帳篷</div>
+          <div class="info-card-content">帳篷底座最寬，越往上越窄，這樣才能抗風。</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 12: Building Materials -->
+    <div class="slide" data-slide="12">
+      <div class="slide-content">
+        <div class="slide-title">🧱 今天的建築材料</div>
+        <div class="slide-text" style="margin: 30px 0;">我們會用不同形狀的積木：</div>
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin: 20px 0;">
+          <div class="info-card">
+            <div class="info-card-title">立方體</div>
+            <div>□</div>
+          </div>
+          <div class="info-card">
+            <div class="info-card-title">長方體</div>
+            <div>▭</div>
+          </div>
+          <div class="info-card">
+            <div class="info-card-title">棒狀</div>
+            <div>─</div>
+          </div>
+        </div>
+        <div class="slide-text" style="color: #ff9999; font-weight: bold;">⚠️ 不能用膠水，只能堆疊！</div>
+      </div>
+    </div>
+
+    <!-- Slide 13: Safety Rules -->
+    <div class="slide" data-slide="13">
+      <div class="slide-content">
+        <div class="slide-title">🛡️ 建築安全第一</div>
+        <div class="safety-row warning">🚫 不可超過肩膀高度</div>
+        <div class="safety-row warning">🚫 不可推倒別組的塔</div>
+        <div class="safety-row warning">🚫 塔樓倒塌時要遠離</div>
+        <div class="safety-row safe">✅ 站穩30秒算成功</div>
+        <div class="safety-row safe">✅ 安全第一，樂趣第二</div>
+      </div>
+    </div>
+
+    <!-- Slide 14: Safety Quiz -->
+    <div class="slide" data-slide="14">
+      <div class="slide-content">
+        <div class="slide-title">❓ 安全知識測驗</div>
+        <div class="slide-text">積木快倒了，怎麼辦？</div>
+        <div class="quiz-container">
+          <div class="quiz-card" onclick="checkQuiz(this, false)">✋ 伸手抓住</div>
+          <div class="quiz-card" onclick="checkQuiz(this, true)">🏃 趕快跑開</div>
+          <div class="quiz-card" onclick="checkQuiz(this, false)">💪 用身體擋</div>
+          <div class="quiz-card" onclick="checkQuiz(this, false)">😒 不管它</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 15: Design Phase -->
+    <div class="slide" data-slide="15">
+      <div class="slide-content">
+        <div class="slide-title">📋 建築師規劃</div>
+        <div class="slide-text" style="margin: 30px 0; font-size: 20px;">
+          <strong>① 討論設計方案</strong><br>
+          要堆多高？寬底座嗎？<br><br>
+          <strong>② 畫設計草圖</strong><br>
+          畫下來，看起來行不行<br><br>
+          <strong>③ 規劃堆疊順序</strong><br>
+          先堆什麼，後堆什麼？
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 16: Design Thinking -->
+    <div class="slide" data-slide="16">
+      <div class="slide-content">
+        <div class="slide-title">💭 設計時要考慮</div>
+        <div class="discussion-card">❓ 底座有多寬？</div>
+        <div class="discussion-card">❓ 會不會太窄？</div>
+        <div class="discussion-card">❓ 重心在哪？</div>
+        <div class="discussion-card">❓ 能站多久？</div>
+      </div>
+    </div>
+
+    <!-- Slide 17: Stacking Rules -->
+    <div class="slide" data-slide="17">
+      <div class="slide-content">
+        <div class="slide-title">⏱️ 堆疊比賽規則</div>
+        <div style="font-size: 20px; margin: 20px 0;">
+          <strong style="color: #FFD700;">時間：</strong> 15 分鐘<br><br>
+          <strong style="color: #FFD700;">評分標準：</strong><br>
+          • 高度 (越高越好)<br>
+          • 穩定性 (能站30秒)<br>
+          • 美觀性 (設計夠創意)
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill" style="width: 100%;">準備好了！</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 18: Start Stacking -->
+    <div class="slide" data-slide="18">
+      <div class="slide-content">
+        <div class="slide-title">⚡ 開始堆疊！</div>
+        <div class="countdown-timer" id="stackingTimer">15:00</div>
+        <div class="slide-text" style="margin: 20px 0;">計時開始！開始堆疊你的超級塔樓吧！</div>
+        <div style="margin-top: 30px;">
+          <table class="team-scoreboard">
+            <thead>
+              <tr>
+                <th>小組</th>
+                <th>設計評分</th>
+                <th>高度</th>
+                <th style="text-align: center;">操作</th>
+              </tr>
+            </thead>
+            <tbody id="stackingScoreboard">
+              <tr>
+                <td>紅隊</td>
+                <td><input type="text" placeholder="輸入評分" style="width: 80px;"></td>
+                <td><input type="text" placeholder="cm" style="width: 80px;"></td>
+                <td style="text-align: center;"><button class="score-btn" onclick="addScore(this)">+</button></td>
+              </tr>
+              <tr>
+                <td>藍隊</td>
+                <td><input type="text" placeholder="輸入評分" style="width: 80px;"></td>
+                <td><input type="text" placeholder="cm" style="width: 80px;"></td>
+                <td style="text-align: center;"><button class="score-btn" onclick="addScore(this)">+</button></td>
+              </tr>
+              <tr>
+                <td>黃隊</td>
+                <td><input type="text" placeholder="輸入評分" style="width: 80px;"></td>
+                <td><input type="text" placeholder="cm" style="width: 80px;"></td>
+                <td style="text-align: center;"><button class="score-btn" onclick="addScore(this)">+</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 19: Stability Test -->
+    <div class="slide" data-slide="19">
+      <div class="slide-content">
+        <div class="slide-title">🧪 穩定性測試</div>
+        <div class="slide-text" style="margin: 20px 0;">
+          讓每個塔樓<strong>站穩30秒</strong>不倒就算成功！<br>
+          如果倒了就紀錄失敗，繼續加強設計。
+        </div>
+        <div style="margin: 30px 0;">
+          <table class="team-scoreboard">
+            <thead>
+              <tr>
+                <th>小組</th>
+                <th>穩定測試結果</th>
+                <th>分數</th>
+              </tr>
+            </thead>
+            <tbody id="stabilityScoreboard">
+              <tr>
+                <td>紅隊</td>
+                <td><input type="text" placeholder="成功/失敗"></td>
+                <td><button class="score-btn" onclick="addScore(this)">+</button></td>
+              </tr>
+              <tr>
+                <td>藍隊</td>
+                <td><input type="text" placeholder="成功/失敗"></td>
+                <td><button class="score-btn" onclick="addScore(this)">+</button></td>
+              </tr>
+              <tr>
+                <td>黃隊</td>
+                <td><input type="text" placeholder="成功/失敗"></td>
+                <td><button class="score-btn" onclick="addScore(this)">+</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 20: Design Analysis -->
+    <div class="slide" data-slide="20">
+      <div class="slide-content">
+        <div class="slide-title">🔍 設計分析</div>
+        <div class="slide-text">為什麼某些塔樓更穩定？</div>
+        <div class="discussion-card">💡 寬的底座分散重量</div>
+        <div class="discussion-card">💡 上小下大=重心在下</div>
+        <div class="discussion-card">💡 對稱設計更穩定</div>
+        <div class="discussion-card">💡 材料堆疊越緊湊越好</div>
+      </div>
+    </div>
+
+    <!-- Slide 21: Ancient Secrets -->
+    <div class="slide" data-slide="21">
+      <div class="slide-content">
+        <div class="slide-title">🏛️ 古人的設計智慧</div>
+        <div class="discussion-card" onclick="toggleInfoCard(this)">
+          <strong>寬底座 = 穩定</strong>
+          <span style="display: block; font-size: 14px; margin-top: 10px;">古埃及人知道這個秘密，所以金字塔有最寬的底座。</span>
+        </div>
+        <div class="discussion-card" onclick="toggleInfoCard(this)">
+          <strong>逐漸縮小 = 美觀</strong>
+          <span style="display: block; font-size: 14px; margin-top: 10px;">上小下大不只穩定，看起來也很優雅。</span>
+        </div>
+        <div class="discussion-card" onclick="toggleInfoCard(this)">
+          <strong>三角形 = 抗風</strong>
+          <span style="display: block; font-size: 14px; margin-top: 10px;">三角形是最穩定的形狀，風吹也吹不倒。</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 22: Modern Applications -->
+    <div class="slide" data-slide="22">
+      <div class="slide-content">
+        <div class="slide-title">🏢 現代摩天大樓</div>
+        <div class="info-card">
+          <div class="info-card-title">寬基礎</div>
+          <div>深深埋進地裡，承受整個大樓的重量</div>
+        </div>
+        <div class="info-card">
+          <div class="info-card-title">逐漸縮小</div>
+          <div>樓層越高越小，減輕上面的負擔</div>
+        </div>
+        <div class="info-card">
+          <div class="info-card-title">防搖擺系統</div>
+          <div>現代大樓內部有特殊裝置，大風時能自動平衡</div>
+        </div>
+        <div class="info-card">
+          <div class="info-card-title">精密重心設計</div>
+          <div>建築師用電腦計算每一部分的位置，確保完美平衡</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 23: Achievements -->
+    <div class="slide" data-slide="23">
+      <div class="slide-content">
+        <div class="slide-title">🏆 超級建築師成就</div>
+        <div class="slide-text" style="margin: 20px 0;">
+          今天我們學會了：<br><br>
+          ✅ 了解重心和穩定性原理<br>
+          ✅ 設計可以自己站立的結構<br>
+          ✅ 堆疊出又高又穩定的塔樓<br>
+          ✅ 學習古代建築的智慧<br>
+          ✅ 發現現代大樓的秘密
+        </div>
+        <div style="margin: 30px 0;">
+          <strong style="color: #FFD700; font-size: 24px;">🌟 你已經是超級建築師了！</strong>
+        </div>
+        <div style="display: flex; justify-content: center; flex-wrap: wrap;">
+          <div class="badge unlocked">⚖️</div>
+          <div class="badge unlocked">🌟</div>
+          <div class="badge unlocked">🛡️</div>
+          <div class="badge unlocked">📐</div>
+          <div class="badge unlocked">🔧</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 24: Activity Hub -->
+    <div class="slide" data-slide="24">
+      <div class="slide-content">
+        <div class="slide-title">🎯 建築師進階挑戰</div>
+        <div class="slide-text">挑戰自己，完成更多任務！</div>
+        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; margin: 30px 0;">
+          <button class="activity-button" onclick="goToSlide(25)">🏗️<br>高塔挑戰</button>
+          <button class="activity-button" onclick="goToSlide(26)">⚖️<br>承重比賽</button>
+          <button class="activity-button" onclick="goToSlide(27)">🌉<br>橋樑設計</button>
+          <button class="activity-button" onclick="goToSlide(28)">📐<br>設計圖</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 25: Tall Tower Challenge -->
+    <div class="slide" data-slide="25">
+      <div class="slide-content">
+        <div class="slide-title">🏗️ 高塔挑戰</div>
+        <div class="slide-text" style="margin: 20px 0;">
+          <strong>規則：</strong> 堆出最高的塔樓，要能站穩30秒<br><br>
+          <strong>評分：</strong> 高度越高分數越多
+        </div>
+        <div style="margin: 30px 0;">
+          <table class="team-scoreboard">
+            <thead>
+              <tr>
+                <th>小組</th>
+                <th>塔樓高度 (cm)</th>
+                <th>穩定性</th>
+                <th>分數</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>紅隊</td>
+                <td><input type="text" placeholder="輸入高度"></td>
+                <td><input type="text" placeholder="是/否"></td>
+                <td><button class="score-btn" onclick="addScore(this)">+</button></td>
+              </tr>
+              <tr>
+                <td>藍隊</td>
+                <td><input type="text" placeholder="輸入高度"></td>
+                <td><input type="text" placeholder="是/否"></td>
+                <td><button class="score-btn" onclick="addScore(this)">+</button></td>
+              </tr>
+              <tr>
+                <td>黃隊</td>
+                <td><input type="text" placeholder="輸入高度"></td>
+                <td><input type="text" placeholder="是/否"></td>
+                <td><button class="score-btn" onclick="addScore(this)">+</button></td>
+              </tr>
+              <tr>
+                <td>綠隊</td>
+                <td><input type="text" placeholder="輸入高度"></td>
+                <td><input type="text" placeholder="是/否"></td>
+                <td><button class="score-btn" onclick="addScore(this)">+</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <button class="btn return-btn" onclick="goToSlide(24)">返回活動選單</button>
+      </div>
+    </div>
+
+    <!-- Slide 26: Load Bearing Competition -->
+    <div class="slide" data-slide="26">
+      <div class="slide-content">
+        <div class="slide-title">⚖️ 承重比賽</div>
+        <div class="slide-text" style="margin: 20px 0;">
+          <strong>規則：</strong> 設計能承受最多重量的結構<br><br>
+          <strong>評分：</strong> 承載重量越多分數越多
+        </div>
+        <div style="margin: 30px 0;">
+          <table class="experiment-table">
+            <thead>
+              <tr>
+                <th>實驗編號</th>
+                <th>結構類型</th>
+                <th>承載重量 (kg)</th>
+                <th>結果</th>
+                <th>備註</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>1</td>
+                <td><input type="text" placeholder="例：金字塔堆疊"></td>
+                <td><input type="text" placeholder="輸入重量"></td>
+                <td><input type="text" placeholder="成功/失敗"></td>
+                <td><input type="text" placeholder="備註"></td>
+              </tr>
+              <tr>
+                <td>2</td>
+                <td><input type="text" placeholder="例：柱狀堆疊"></td>
+                <td><input type="text" placeholder="輸入重量"></td>
+                <td><input type="text" placeholder="成功/失敗"></td>
+                <td><input type="text" placeholder="備註"></td>
+              </tr>
+              <tr>
+                <td>3</td>
+                <td><input type="text" placeholder="例：拱形堆疊"></td>
+                <td><input type="text" placeholder="輸入重量"></td>
+                <td><input type="text" placeholder="成功/失敗"></td>
+                <td><input type="text" placeholder="備註"></td>
+              </tr>
+              <tr>
+                <td>4</td>
+                <td><input type="text" placeholder="例：混合堆疊"></td>
+                <td><input type="text" placeholder="輸入重量"></td>
+                <td><input type="text" placeholder="成功/失敗"></td>
+                <td><input type="text" placeholder="備註"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <button class="btn return-btn" onclick="goToSlide(24)">返回活動選單</button>
+      </div>
+    </div>
+
+    <!-- Slide 27: Bridge Design -->
+    <div class="slide" data-slide="27">
+      <div class="slide-content">
+        <div class="slide-title">🌉 橋樑設計</div>
+        <div class="slide-text" style="margin: 20px 0;">
+          <strong>規則：</strong> 設計一座橋樑跨越兩個支撐點<br><br>
+          <strong>評分：</strong> 能跨越的距離越遠越好，能承載更多重量越好
+        </div>
+        <div style="margin: 30px 0;">
+          <table class="experiment-table">
+            <thead>
+              <tr>
+                <th>實驗編號</th>
+                <th>橋樑類型</th>
+                <th>跨度 (cm)</th>
+                <th>最大承重 (kg)</th>
+                <th>成功評估</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>1</td>
+                <td><input type="text" placeholder="例：直梁橋"></td>
+                <td><input type="text" placeholder="輸入跨度"></td>
+                <td><input type="text" placeholder="輸入重量"></td>
+                <td><input type="text" placeholder="是/否"></td>
+              </tr>
+              <tr>
+                <td>2</td>
+                <td><input type="text" placeholder="例：拱橋"></td>
+                <td><input type="text" placeholder="輸入跨度"></td>
+                <td><input type="text" placeholder="輸入重量"></td>
+                <td><input type="text" placeholder="是/否"></td>
+              </tr>
+              <tr>
+                <td>3</td>
+                <td><input type="text" placeholder="例：懸索橋"></td>
+                <td><input type="text" placeholder="輸入跨度"></td>
+                <td><input type="text" placeholder="輸入重量"></td>
+                <td><input type="text" placeholder="是/否"></td>
+              </tr>
+              <tr>
+                <td>4</td>
+                <td><input type="text" placeholder="例：桁架橋"></td>
+                <td><input type="text" placeholder="輸入跨度"></td>
+                <td><input type="text" placeholder="輸入重量"></td>
+                <td><input type="text" placeholder="是/否"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <button class="btn return-btn" onclick="goToSlide(24)">返回活動選單</button>
+      </div>
+    </div>
+
+    <!-- Slide 28: Design Blueprint & Record -->
+    <div class="slide" data-slide="28">
+      <div class="slide-content">
+        <div class="slide-title">📐 設計圖</div>
+        <div class="slide-text" style="margin: 10px 0;">
+          在下方方格紙上畫出你的建築設計，並紀錄重要數據
+        </div>
+        <div class="grid-canvas" id="gridCanvas"></div>
+        <div style="margin: 20px 0;">
+          <table class="experiment-table">
+            <thead>
+              <tr>
+                <th>設計編號</th>
+                <th>塔樓高度 (cm)</th>
+                <th>底座寬度 (cm)</th>
+                <th>穩定性評分</th>
+                <th>設計說明</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>1</td>
+                <td><input type="text" placeholder="輸入高度"></td>
+                <td><input type="text" placeholder="輸入寬度"></td>
+                <td><input type="text" placeholder="1-10"></td>
+                <td><input type="text" placeholder="描述你的設計"></td>
+              </tr>
+              <tr>
+                <td>2</td>
+                <td><input type="text" placeholder="輸入高度"></td>
+                <td><input type="text" placeholder="輸入寬度"></td>
+                <td><input type="text" placeholder="1-10"></td>
+                <td><input type="text" placeholder="描述你的設計"></td>
+              </tr>
+              <tr>
+                <td>3</td>
+                <td><input type="text" placeholder="輸入高度"></td>
+                <td><input type="text" placeholder="輸入寬度"></td>
+                <td><input type="text" placeholder="1-10"></td>
+                <td><input type="text" placeholder="描述你的設計"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <button class="btn return-btn" onclick="goToSlide(24)">返回活動選單</button>
+      </div>
+    </div>
+  </div>
+
+
+  <script>
+    // ============= GLOBAL STATE =============
+    const state = {
+      currentSlide: 1,
+      totalSlides: 28,
+      stars: 0,
+      achievements: [],
+      teamScores: { 紅隊: 0, 藍隊: 0, 黃隊: 0, 綠隊: 0 },
+      teacherMode: false,
+      quizDone: false,
+      countdownActive: false
+    };
+
+    const teacherNotes = {
+      1: "開場幻燈片。按 '開始任務' 按鈕進入第2張幻燈片。確保按鈕在視口內可見。",
+      2: "任務簡報。顯示今日學習目標和5個成就徽章。倒計時應該在學生開始活動前運行。",
+      3: "古代建築智慧視頻。YouTube嵌入。學生看完後點擊確認按鈕。",
+      4: "世界建築奇跡。點擊卡片展開詳細說明。",
+      5: "穩定秘密測驗。正確答案是 '重心平衡'。",
+      6: "重心示意圖。互動式滑塊演示平衡點。",
+      7: "穩定性比較。點擊 '搖一搖' 按鈕比較。",
+      8: "形狀穩定性測驗。正確答案是 '金字塔形'。",
+      9: "積木堆疊互動。學生可拖動積木。",
+      10: "載重測試互動。調整滑塊顯示結構應力。",
+      11: "現實生活中的穩定設計例子。",
+      12: "介紹今日使用的建築材料。",
+      13: "安全規則強調。用紅色和綠色標識警告和安全提示。",
+      14: "安全測驗。正確答案是 '趕快跑開'。",
+      15: "建築設計階段說明。",
+      16: "設計思考要點討論。",
+      17: "堆疊比賽規則和時間限制。",
+      18: "實際堆疊開始。15分鐘計時器。記錄團隊進度。",
+      19: "穩定性測試程序。每個塔樓必須站穩30秒。",
+      20: "分析成功設計為什麼穩定。",
+      21: "古人建築智慧總結。",
+      22: "現代摩天大樓如何應用這些原理。",
+      23: "成就總結和徽章解鎖。",
+      24: "進階活動選擇中心。4個延伸活動。",
+      25: "高塔挑戰活動。競爭最高塔樓。",
+      26: "承重比賽。測試結構的承載能力。空白記錄表供學生填寫。",
+      27: "橋樑設計活動。跨越支撐點。空白記錄表供學生填寫。",
+      28: "設計圖和實驗記錄。學生可在方格紙上草圖並記錄數據。所有表格都是空白的。"
+    };
+
+    // ============= PARTICLE SYSTEM =============
+    class Particle {
+      constructor(x, y, vx, vy, color, life) {
+        this.x = x;
+        this.y = y;
+        this.vx = vx;
+        this.vy = vy;
+        this.color = color;
+        this.life = life;
+        this.maxLife = life;
+      }
+
+      update() {
+        this.x += this.vx;
+        this.y += this.vy;
+        this.vy += 0.1;
+        this.life--;
+      }
+
+      draw(ctx) {
+        const alpha = this.life / this.maxLife;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = this.color;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    class ParticleSystem {
+      constructor() {
+        this.particles = [];
+      }
+
+      burst(x, y, count = 10, color = '#FFD700') {
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 2 + Math.random() * 4;
+          const vx = Math.cos(angle) * speed;
+          const vy = Math.sin(angle) * speed;
+          this.particles.push(new Particle(x, y, vx, vy, color, 30));
+        }
+      }
+
+      update() {
+        this.particles = this.particles.filter(p => p.life > 0);
+        this.particles.forEach(p => p.update());
+      }
+
+      draw(ctx) {
+        this.particles.forEach(p => p.draw(ctx));
+      }
+    }
+
+    const particleSystem = new ParticleSystem();
+
+    // ============= CANVAS SETUP =============
+    const starfieldCanvas = document.getElementById('starfieldCanvas');
+    const particleCanvas = document.getElementById('particleCanvas');
+    const starfieldCtx = starfieldCanvas.getContext('2d');
+    const particleCtx = particleCanvas.getContext('2d');
+
+    function resizeCanvases() {
+      starfieldCanvas.width = window.innerWidth;
+      starfieldCanvas.height = window.innerHeight;
+      particleCanvas.width = window.innerWidth;
+      particleCanvas.height = window.innerHeight;
+    }
+
+    resizeCanvases();
+    window.addEventListener('resize', resizeCanvases);
+
+    // ============= STARFIELD =============
+    const stars = [];
+    for (let i = 0; i < 100; i++) {
+      stars.push({
+        x: Math.random() * starfieldCanvas.width,
+        y: Math.random() * starfieldCanvas.height,
+        radius: Math.random() * 1.5,
+        opacity: Math.random() * 0.5 + 0.5,
+        twinkleSpeed: Math.random() * 0.02 + 0.01
+      });
+    }
+
+    function drawStarfield() {
+      starfieldCtx.fillStyle = 'rgba(26, 26, 46, 0.8)';
+      starfieldCtx.fillRect(0, 0, starfieldCanvas.width, starfieldCanvas.height);
+
+      stars.forEach(star => {
+        star.opacity += (Math.random() - 0.5) * star.twinkleSpeed;
+        star.opacity = Math.max(0.2, Math.min(1, star.opacity));
+
+        starfieldCtx.fillStyle = `rgba(255, 255, 255, ${star.opacity})`;
+        starfieldCtx.beginPath();
+        starfieldCtx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
+        starfieldCtx.fill();
+      });
+    }
+
+    // ============= ANIMATION LOOP =============
+    function animate() {
+      drawStarfield();
+      particleCtx.clearRect(0, 0, particleCanvas.width, particleCanvas.height);
+      particleSystem.update();
+      particleSystem.draw(particleCtx);
+      requestAnimationFrame(animate);
+    }
+
+    animate();
+
+    // ============= UTILITY FUNCTIONS =============
+    function addStars(count) {
+      state.stars += count;
+      updateStarCounter();
+      particleSystem.burst(window.innerWidth - 100, 60, count * 5, '#FFD700');
+    }
+
+    function updateStarCounter() {
+      document.getElementById('starCounter').textContent = `⭐ ${state.stars} 分`;
+    }
+
+    function unlockAchievement(index) {
+      if (!state.achievements.includes(index)) {
+        state.achievements.push(index);
+        addStars(10);
+      }
+    }
+
+    function toggleInfoCard(element) {
+      element.classList.toggle('expanded');
+    }
+
+    function toggleTeacherPanel() {
+      const panel = document.getElementById('teacherPanel');
+      panel.classList.toggle('visible');
+    }
+
+    function addScore(button) {
+      const row = button.closest('tr');
+      const scoreCell = row.querySelector('td:nth-child(3)') || row.querySelector('td:last-child');
+      const input = scoreCell.querySelector('input');
+      if (input) {
+        const current = parseInt(input.value) || 0;
+        input.value = current + 1;
+      }
+    }
+
+    // ============= SLIDE NAVIGATION =============
+    function buildSlides() {
+      const templateContainer = document.getElementById('slideTemplates');
+      const slideContainer = document.getElementById('slideContainer');
+      const templates = templateContainer.querySelectorAll('.slide');
+
+      templates.forEach(template => {
+        const clone = template.cloneNode(true);
+        slideContainer.appendChild(clone);
+      });
+    }
+
+    function goToSlide(slideNumber) {
+      if (slideNumber < 1 || slideNumber > state.totalSlides) return;
+
+      const slides = document.querySelectorAll('#slideContainer .slide');
+      slides.forEach(slide => {
+        slide.classList.remove('active');
+        slide.classList.add('prev');
+      });
+
+      state.currentSlide = slideNumber;
+      const currentSlide = document.querySelector(`#slideContainer .slide[data-slide="${slideNumber}"]`);
+      if (currentSlide) {
+        currentSlide.classList.remove('prev');
+        currentSlide.classList.add('active');
+      }
+
+      updateDots();
+      updateTeacherNotes();
+      initSlideContent();
+    }
+
+    function nextSlide() {
+      if (state.currentSlide < state.totalSlides) {
+        goToSlide(state.currentSlide + 1);
+      }
+    }
+
+    function prevSlide() {
+      if (state.currentSlide > 1) {
+        goToSlide(state.currentSlide - 1);
+      }
+    }
+
+    function updateDots() {
+      const dots = document.querySelectorAll('.dot');
+      dots.forEach((dot, index) => {
+        if (index + 1 === state.currentSlide) {
+          dot.classList.add('active');
+        } else {
+          dot.classList.remove('active');
+        }
+      });
+
+      document.getElementById('prevBtn').disabled = state.currentSlide === 1;
+      document.getElementById('nextBtn').disabled = state.currentSlide === state.totalSlides;
+    }
+
+    function updateTeacherNotes() {
+      const notes = teacherNotes[state.currentSlide] || "No notes for this slide.";
+      document.getElementById('teacherNoteContent').textContent = notes;
+    }
+
+    // ============= SLIDE INITIALIZATION =============
+    function initSlideContent() {
+      if (state.currentSlide === 2) {
+        startMissionCountdown();
+      }
+      if (state.currentSlide === 18) {
+        initStackingTimer();
+      }
+      if (state.currentSlide === 6) {
+        initBalanceCanvas();
+      }
+      if (state.currentSlide === 7) {
+        initStabilityCanvas();
+      }
+      if (state.currentSlide === 9) {
+        initBlockStackingCanvas();
+      }
+      if (state.currentSlide === 10) {
+        initLoadTestCanvas();
+      }
+      if (state.currentSlide === 28) {
+        initGridCanvas();
+      }
+    }
+
+    function startMissionCountdown() {
+      const countdown = document.getElementById('countdown');
+      if (!countdown || state.countdownActive) return;
+
+      state.countdownActive = true;
+      countdown.style.display = 'block';
+      let count = 3;
+      countdown.textContent = count;
+
+      const interval = setInterval(() => {
+        count--;
+        if (count > 0) {
+          countdown.textContent = count;
+        } else {
+          countdown.textContent = '開始！';
+          setTimeout(() => {
+            state.countdownActive = false;
+            countdown.style.display = 'none';
+            clearInterval(interval);
+          }, 500);
+        }
+      }, 1000);
+    }
+
+    function initStackingTimer() {
+      const timerElement = document.getElementById('stackingTimer');
+      if (!timerElement) return;
+
+      let timeLeft = 15 * 60;
+      const updateTimer = () => {
+        const minutes = Math.floor(timeLeft / 60);
+        const seconds = timeLeft % 60;
+        timerElement.textContent = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+
+        if (timeLeft > 0) {
+          timeLeft--;
+          setTimeout(updateTimer, 1000);
+        }
+      };
+
+      updateTimer();
+    }
+
+    // ============= CANVAS SCENES =============
+    function initBalanceCanvas() {
+      const canvas = document.getElementById('balanceCanvas');
+      if (!canvas) return;
+
+      const ctx = canvas.getContext('2d');
+      const slider = document.getElementById('balanceSlider');
+      if (!slider) return;
+
+      function drawBalance() {
+        canvas.width = canvas.offsetWidth;
+        canvas.height = canvas.offsetHeight;
+
+        const centerY = canvas.height * 0.6;
+        const fulcrumPos = (parseInt(slider.value) / 100) * canvas.width;
+
+        const bookLeft = 150;
+        const bookRight = 350;
+        const bookCenter = (bookLeft + bookRight) / 2;
+
+        const tilt = (fulcrumPos - bookCenter) * 0.1;
+
+        ctx.save();
+        ctx.translate(canvas.width / 2, centerY);
+        ctx.rotate(tilt);
+
+        ctx.fillStyle = '#E67E22';
+        ctx.fillRect(-100, -50, 200, 100);
+
+        ctx.restore();
+
+        ctx.fillStyle = '#555';
+        ctx.beginPath();
+        ctx.moveTo(fulcrumPos, centerY);
+        ctx.lineTo(fulcrumPos - 30, centerY + 40);
+        ctx.lineTo(fulcrumPos + 30, centerY + 40);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#FFD700';
+        ctx.font = 'bold 16px Arial';
+        ctx.fillText('支持點', fulcrumPos - 30, centerY + 70);
+
+        if (Math.abs(tilt) < 0.05) {
+          ctx.fillStyle = '#4cb050';
+          ctx.fillText('穩定！', canvas.width / 2 - 30, 50);
+        } else if (Math.abs(tilt) > 0.3) {
+          ctx.fillStyle = '#f44336';
+          ctx.fillText('要倒了！', canvas.width / 2 - 40, 50);
+        }
+      }
+
+      slider.addEventListener('input', drawBalance);
+      drawBalance();
+    }
+
+    function initStabilityCanvas() {
+      const canvas = document.getElementById('stabilityCanvas');
+      if (!canvas) return;
+
+      const ctx = canvas.getContext('2d');
+      let isShaking = false;
+
+      function drawStructures() {
+        canvas.width = canvas.offsetWidth;
+        canvas.height = canvas.offsetHeight;
+
+        const shake = isShaking ? (Math.random() - 0.5) * 10 : 0;
+
+        ctx.fillStyle = 'rgba(100, 100, 100, 0.3)';
+        ctx.fillRect(100 + shake, 250, 80, 100);
+
+        const blockSize = 40;
+        ctx.fillStyle = '#E67E22';
+
+        for (let i = 0; i < 5; i++) {
+          ctx.fillRect(120 - (i * 5) + shake, 250 - (i * blockSize), blockSize + (i * 10), blockSize);
+          ctx.strokeStyle = '#d35400';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(120 - (i * 5) + shake, 250 - (i * blockSize), blockSize + (i * 10), blockSize);
+        }
+
+        ctx.fillStyle = 'rgba(100, 100, 100, 0.3)';
+        ctx.fillRect(400 + shake, 250, 30, 100);
+
+        ctx.fillStyle = '#E67E22';
+        for (let i = 0; i < 5; i++) {
+          ctx.fillRect(415 + shake - 5, 250 - (i * blockSize), blockSize - 30, blockSize);
+          ctx.strokeStyle = '#d35400';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(415 + shake - 5, 250 - (i * blockSize), blockSize - 30, blockSize);
+        }
+
+        ctx.fillStyle = '#FFD700';
+        ctx.font = 'bold 16px Arial';
+        ctx.fillText('穩定', 120, 380);
+        ctx.fillText('不穩定', 400, 380);
+      }
+
+      window.shakeStructures = function() {
+        isShaking = true;
+        let shakeCount = 0;
+        const shakeInterval = setInterval(() => {
+          drawStructures();
+          shakeCount++;
+          if (shakeCount > 20) {
+            isShaking = false;
+            clearInterval(shakeInterval);
+            drawStructures();
+          }
+        }, 50);
+      };
+
+      drawStructures();
+    }
+
+    function initBlockStackingCanvas() {
+      const canvas = document.getElementById('blockStackingCanvas');
+      if (!canvas) return;
+
+      const ctx = canvas.getContext('2d');
+      const blocks = [];
+
+      canvas.width = canvas.offsetWidth;
+      canvas.height = canvas.offsetHeight;
+
+      function drawBlocks() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        ctx.fillStyle = '#666';
+        ctx.fillRect(0, canvas.height - 40, canvas.width, 40);
+
+        blocks.forEach((block, index) => {
+          ctx.fillStyle = '#E67E22';
+          ctx.fillRect(block.x, block.y, block.w, block.h);
+          ctx.strokeStyle = '#d35400';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(block.x, block.y, block.w, block.h);
+        });
+
+        const cogX = 100;
+        const cogY = 100;
+        ctx.fillStyle = '#FF0000';
+        ctx.beginPath();
+        ctx.arc(cogX, cogY, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      window.resetBlockStacking = function() {
+        blocks.length = 0;
+        drawBlocks();
+      };
+
+      drawBlocks();
+    }
+
+    function initLoadTestCanvas() {
+      const canvas = document.getElementById('loadTestCanvas');
+      const slider = document.getElementById('loadSlider');
+      if (!canvas || !slider) return;
+
+      const ctx = canvas.getContext('2d');
+
+      function drawLoadTest() {
+        canvas.width = canvas.offsetWidth;
+        canvas.height = canvas.offsetHeight;
+
+        const load = parseInt(slider.value);
+        let color = '#4cb050';
+        if (load > 33) color = '#FFC107';
+        if (load > 66) color = '#f44336';
+
+        ctx.fillStyle = color;
+        ctx.fillRect(100, 200 + (load * 0.5), 300, 100 - (load * 0.8));
+
+        ctx.strokeStyle = '#E67E22';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(100, 200 + (load * 0.5), 300, 100 - (load * 0.8));
+
+        ctx.fillStyle = '#FFD700';
+        ctx.font = 'bold 16px Arial';
+        ctx.fillText(`負載: ${load}%`, 150, 150);
+
+        if (load > 90) {
+          ctx.fillStyle = '#f44336';
+          ctx.fillText('結構崩潰！', 150, 100);
+        }
+      }
+
+      slider.addEventListener('input', drawLoadTest);
+      drawLoadTest();
+    }
+
+    function initGridCanvas() {
+      const canvas = document.getElementById('gridCanvas');
+      if (!canvas) return;
+
+      const ctx = canvas.getContext('2d');
+      canvas.width = canvas.offsetWidth;
+      canvas.height = canvas.offsetHeight;
+
+      const gridSize = 20;
+      ctx.strokeStyle = '#E67E22';
+      ctx.lineWidth = 1;
+
+      for (let x = 0; x < canvas.width; x += gridSize) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, canvas.height);
+        ctx.stroke();
+      }
+
+      for (let y = 0; y < canvas.height; y += gridSize) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(canvas.width, y);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = 'rgba(230, 126, 34, 0.3)';
+      ctx.font = '12px Arial';
+      ctx.fillText('在此繪製你的建築設計草圖', 10, 20);
+    }
+
+    // ============= QUIZ SYSTEM =============
+    function checkQuiz(element, isCorrect) {
+      const siblings = element.parentElement.querySelectorAll('.quiz-card');
+      siblings.forEach(sibling => sibling.classList.remove('correct', 'wrong'));
+
+      if (isCorrect) {
+        element.classList.add('correct');
+        addStars(5);
+        unlockAchievement(Math.floor(Math.random() * 5));
+      } else {
+        element.classList.add('wrong');
+      }
+    }
+
+    // ============= KEYBOARD CONTROLS =============
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight') nextSlide();
+      if (e.key === 'ArrowLeft') prevSlide();
+      if (e.key === 't' || e.key === 'T') {
+        e.preventDefault();
+        toggleTeacherPanel();
+      }
+    });
+
+    // ============= SETUP =============
+    buildSlides();
+
+    const dotContainer = document.getElementById('dotContainer');
+    for (let i = 1; i <= state.totalSlides; i++) {
+      const dot = document.createElement('div');
+      dot.className = 'dot';
+      dot.onclick = () => goToSlide(i);
+      dotContainer.appendChild(dot);
+    }
+
+    document.getElementById('prevBtn').addEventListener('click', prevSlide);
+    document.getElementById('nextBtn').addEventListener('click', nextSlide);
+
+    goToSlide(1);
+
+    updateDots();
+  </script>
+</body>
+</html>
